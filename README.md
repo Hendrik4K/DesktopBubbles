@@ -1,47 +1,51 @@
-# DesktopBubbles <a href="README.en.md"><img align="right" src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.md"><img align="right" src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/screenshots/sprache.svg" height="22" alt="Sprache" title="Sprache wählen">
+# DesktopBubbles – iPhone-style app folders for the Windows 11 desktop <a href="README.md"><img align="right" src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.de.md"><img align="right" src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/screenshots/sprache.svg" height="22" alt="Language" title="Choose language">
 
-**Handy-Ordner für Windows. Im Liquid-Glass-Style von iOS 27.**
+**Phone-style folders for Windows. In the Liquid Glass style of iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.11.26"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.11.26"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
-<p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: Photoshop-Verknüpfung in eine Bubble ziehen, Ordner öffnen, Symbole tauschen und wieder schließen"></p>
+<p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: dragging the Photoshop shortcut into a bubble, opening the folder, swapping icons and closing it again"></p>
 
-Ordner wie auf dem Smartphone, nur für deinen PC. Pack all deine Launcher oder Kreativprogramme in eine Bubble: Ein Klick öffnet sie, du wählst die App, und sobald du mit der Maus weg bist, schließt sie sich auf Wunsch von selbst. Liquid Glass, Matt oder Milchglas als Hintergrund, Intensität, Größe, Name an oder aus: Du wählst frei.
+Folders like on your phone, just for your PC. Pack all your launchers or creative apps into one bubble: a click opens it, you pick the app, and once your mouse leaves, it can close by itself. Liquid Glass, matte or frosted background, intensity, size, name on or off: your choice.
+
+**⬇ [Download for Windows 11](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** (free, MIT, installer or portable ZIP)
 
 <table>
   <tr>
-    <th>Vorher → Nachher</th>
-    <th>Bubbles &amp; Verwaltung</th>
+    <th>Before → After</th>
+    <th>Bubbles &amp; settings</th>
   </tr>
   <tr>
-    <td width="34%" valign="middle"><img src="docs/screenshots/desktopbubbles-before-after.gif" width="100%" alt="Desktop aufräumen: sieben einzelne Gaming-Launcher landen in einem kompakten App-Ordner, der per Klick seine Verknüpfungen zeigt"></td>
-    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="Zwei transparente Desktop-Ordner neben der Verwaltung mit Gruppenliste und Reglern für Transparenz, Größe und runde Ecken"></td>
+    <td width="34%" valign="middle"><img src="docs/screenshots/desktopbubbles-before-after.gif" width="100%" alt="Tidying the desktop: seven separate game launchers end up in one compact app folder that shows its shortcuts with a click"></td>
+    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="Two transparent desktop folders next to the settings window with the group list and sliders for transparency, size and rounded corners"></td>
   </tr>
 </table>
 
 <details>
-<summary><b>🚀 Schnellstart</b></summary>
+<summary><b>🚀 Quick start</b></summary>
 
-1. Den Installer unter **[Releases](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** herunterladen und starten. Er installiert nur für dich, ohne Adminrechte, und bringt die .NET-Laufzeit gleich mit. Meldet Windows SmartScreen „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen** (der Installer ist nicht code-signiert).
-2. **DesktopBubbles** über die Windows-Suche starten und mit **Neu** eine Bubble anlegen.
-3. Verknüpfungen vom Desktop auf die Bubble ziehen.
-4. Bubble anklicken, App auswählen. Fertig.
+1. Download the installer from **[Releases](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** and run it. It installs for your account only, needs no admin rights and ships the .NET runtime. If Windows SmartScreen says "Windows protected your PC": **More info → Run anyway** (the installer is not code-signed).
+2. Start **DesktopBubbles** from Windows Search and create a bubble with **New**.
+3. Drag shortcuts from your desktop onto the bubble.
+4. Click the bubble, pick an app. Done.
 
-**Du bist ein entspannter Typ oder ein entspanntes Girl?** Dann gib einfach diesen Prompt an deinen KI-Agenten (z. B. Claude Code oder Codex auf deinem PC). Er prüft, was schon da ist, holt den Installer, vergleicht die Prüfsumme und fragt dich bei allem, was er ändern will.
+**Laid-back type?** Then just hand this prompt to your AI agent (e.g. Claude Code or Codex on your PC). It checks what's already there, fetches the installer, verifies the checksum and asks you before every change.
 
 ```text
-Hilf mir, DesktopBubbles (github.com/Hendrik4K/DesktopBubbles) auf diesem Windows-PC zu installieren.
-Prüfe zuerst nur und frag mich vor jeder Änderung:
-1. Läuft hier Windows 11 64 Bit? Ist DesktopBubbles schon installiert oder läuft eine portable Version?
-2. Lade den neuesten Installer (DesktopBubbles-Setup-*.exe) aus den GitHub-Releases, vergleiche seine SHA256 mit der .sha256-Datei daneben und starte ihn erst nach meinem OK. Adminrechte braucht er nicht.
-3. Läuft schon eine ältere Version, sag mir, dass ich sie vorher über das Tray-Symbol beende. Meine Bubbles bleiben dabei erhalten.
-4. Verschiebe, kopiere oder lösche keine Verknüpfungen auf meinem Desktop, das mache ich selbst per Drag & Drop.
-5. Sag mir am Ende, wie ich DesktopBubbles starte, eine Bubble anlege und Verknüpfungen hineinziehe.
+Help me install DesktopBubbles (github.com/Hendrik4K/DesktopBubbles) on this Windows PC.
+Check first and ask me before every change:
+1. Is this Windows 11 64-bit? Is DesktopBubbles already installed, or is a portable version running?
+2. Download the latest installer (DesktopBubbles-Setup-*.exe) from the GitHub releases, compare its SHA256 with the .sha256 file next to it and only run it after my OK. It needs no admin rights.
+3. If an older version is running, tell me to quit it from the tray icon first. My bubbles are kept.
+4. Don't move, copy or delete any shortcuts on my desktop; I'll drag them in myself.
+5. At the end, tell me how to start DesktopBubbles, create a bubble and drag shortcuts into it.
 ```
 
-Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenblasen-Symbol öffnet die Verwaltung. **Tray → Beenden** beendet sie ganz. Lieber ohne Installation? Das **portable ZIP** aus den Releases in einen beschreibbaren Ordner entpacken und `DesktopBubbles.exe` starten.
+The app then waits in the notification area; a click on the soap-bubble icon opens the settings. **Tray → Quit** quits it completely. Rather not install? Extract the **portable ZIP** from Releases into a writable folder and start `DesktopBubbles.exe`.
 
-**Selbst bauen (für Bastler):** Windows 11 x64 und das .NET-8-SDK (oder Visual Studio mit .NET-Desktopentwicklung). Keine NuGet-Abhängigkeiten von Drittanbietern.
+The app speaks German and English: switch with the language toggle in the settings.
+
+**Build it yourself (for tinkerers):** Windows 11 x64 and the .NET 8 SDK (or Visual Studio with .NET desktop development). No third-party NuGet dependencies.
 
 ```powershell
 .\Build.ps1 -InstallSdk -OutputName DesktopBubbles-win-x64
@@ -50,102 +54,102 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 .\tools\Build-Installer.ps1 -Payload .\artifacts\DesktopBubbles-win-x64
 ```
 
-`Build.ps1` baut die portable Ausgabe, führt die Kernprüfungen aus und packt ZIP und SHA-256-Prüfsummen. `Test-Windows.ps1` prüft die echte App auf einem interaktiven Desktop mit eigenen Testdaten. Mehr unter [Architektur](docs/ARCHITECTURE.md), [Entwicklerregeln](docs/DEVELOPMENT.md) und [Release](docs/RELEASE.md).
+`Build.ps1` builds the portable output, runs the core checks and packs the ZIP with SHA-256 checksums. `Test-Windows.ps1` checks the real app on an interactive desktop with its own test data. More in [Architecture](docs/ARCHITECTURE.md), [Developer rules](docs/DEVELOPMENT.md) and [Release](docs/RELEASE.md) (German).
+
+</details>
+
+<details open>
+<summary><b>💡 What it does</b></summary>
+
+- **Works like on your phone**<br>Click the bubble, pick the app, done. Group shortcuts, programs, folders, web links and Store apps by gaming, work, creative or whatever you like. The programs themselves stay where they are.
+- **Styles: Liquid Glass, Matte, Clear or Frosted**<br>Liquid Glass bends the real background at the edges like a lens, with adjustable strength. Frosted blurs it softly. The icons always stay sharp.
+- **Customizable folders**<br>Hold until everything wiggles, then swap icons. Folders spring open out of the preview. A color per bubble or one for all (color wheel, HEX, eyedropper), size and transparency up to 100 percent, preview 1:3 or 1:1, name on or off, light, dark or like Windows.
+- **Automation**<br>Leave the folder and after a set number of seconds it shuts behind you like a door. If a program update puts its shortcut back on the desktop, it moves back into its bubble by itself.
+- **Drag & drop**<br>Into a bubble, out onto the desktop, over into another bubble.
+- **Language**<br>German and English, switched with one click in the settings.
+- **Unobtrusive**<br>No account, no telemetry, no admin rights, quiet in the notification area. Curious what the app costs? Start the measurement bar for CPU and RAM.
+
+<ins>Why it exists:</ins> My desktop was full of launchers, and there was no simple phone-style folder solution for Windows. So I built one and am sharing it with everyone.
 
 </details>
 
 <details>
-<summary><b>💡 Was es kann</b></summary>
+<summary><b>📷 More pictures</b></summary>
 
-- **Bedienung wie vom Smartphone gewohnt**<br>Bubble anklicken, App wählen, fertig. Verknüpfungen, Programme, Ordner, Webadressen und Store-Apps nach Gaming, Arbeit, Kreativ oder was du willst gruppieren. Die Programme selbst bleiben, wo sie sind.
-- **Style-Auswahl: Liquid Glass, Matt, Klar oder Milchglas**<br>Liquid Glass bricht den echten Hintergrund an den Kanten wie eine Linse, die Stärke ist einstellbar. Milchglas zeichnet ihn weich. Die Symbole bleiben immer scharf.
-- **Anpassbare Ordner**<br>Halten, bis alles wackelt, dann Symbole tauschen. Ordner springen mit Schwung aus der Miniatur auf. Farbe je Bubble oder für alle (Farbkreis, HEX, Pipette), Größe und Transparenz bis 100 Prozent, Vorschau 1:3 oder 1:1, Name an oder aus, Hell, Dunkel oder wie Windows.
-- **Automation**<br>Verlässt du den Ordner, fällt er nach einstellbaren Sekunden wie eine Tür hinter dir zu. Legt ein Programm-Update seine Verknüpfung wieder auf den Desktop, wandert sie von selbst zurück in ihre Bubble.
-- **Drag & Drop**<br>Rein in die Bubble, raus auf den Desktop, rüber in eine andere Bubble.
-- **Sprache**<br>Deutsch und Englisch, umschaltbar mit einem Klick in den Einstellungen.
-- **Dezent**<br>Kein Konto, keine Telemetrie, keine Adminrechte, still im Infobereich. Wer wissen will, was die App kostet, startet die Messleiste für CPU und RAM.
-
-<ins>Warum es das gibt:</ins> Mein Desktop war voller Launcher, und eine schlichte Ordnerlösung wie auf dem Handy gab es für Windows nicht. Also habe ich sie gebaut und stelle sie allen zur Verfügung.
+<!-- Room for more GIFs: 1:3 ↔ 1:1, color picker with eyedropper, language toggle, measurement bar -->
+<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles with Liquid Glass on a Windows 11 desktop: glass app folders with game launchers and Adobe apps, next to the settings window"></p>
 
 </details>
 
 <details>
-<summary><b>📷 Mehr Bilder</b></summary>
+<summary><b>🖱️ How to use</b></summary>
 
-<!-- Platz für weitere GIFs: 1:3 ↔ 1:1, Farbwähler mit Pipette, Sprachschalter, Messleiste -->
-<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles mit Liquid Glass auf einem Windows-11-Desktop: gläserne App-Ordner mit Gaming-Launchern und Adobe-Apps, daneben die Verwaltung"></p>
-
-</details>
-
-<details>
-<summary><b>🖱️ Bedienung</b></summary>
-
-| Aktion | So geht's |
+| Action | How |
 | --- | --- |
-| Öffnen / schließen | Miniatur anklicken; Esc oder Klick daneben schließt |
-| Bubble verschieben | Geschlossene Miniatur ziehen |
-| Einträge hinzufügen | Per Drag & Drop oder Rechtsklick auf die Miniatur → Hinzufügen |
-| Plätze tauschen | Symbol ½ Sekunde halten, bis alles wackelt, dann auf einem anderen Symbol loslassen |
-| In eine andere Bubble | Ohne Haltepause direkt auf die andere Bubble ziehen |
-| Zurück auf den Desktop | Symbol hinausziehen oder Rechtsklick → Zurück zum Desktop |
-| Nur aus der Gruppe entfernen | Rechtsklick auf Symbol → Aus Gruppe löschen (klappt auch bei defektem Ziel) |
-| Bubble wiederfinden | Rechtsklick auf die Gruppenzeile → Auf dem Desktop finden |
-| Einstellungen | Zahnrad unten rechts; erneut klicken oder Zurück-Pfeil führt zurück |
-| Tastatur | Tab / Umschalt+Tab, Enter / Leertaste; Strg+N legt eine Bubble an |
+| Open / close | Click the preview; Esc or a click outside closes |
+| Move a bubble | Drag the closed preview |
+| Add items | Drag & drop, or right-click the preview → Add |
+| Swap places | Hold an icon ½ second until everything wiggles, then drop it on another icon |
+| Into another bubble | Drag straight onto the other bubble without holding first |
+| Back to the desktop | Drag the icon out, or right-click → Back to desktop |
+| Remove from the group only | Right-click the icon → Remove from group (works with a broken target too) |
+| Find a bubble | Right-click the group row → Find on desktop |
+| Settings | Gear at the bottom right; click it again or use the back arrow to return |
+| Keyboard | Tab / Shift+Tab, Enter / Space; Ctrl+N creates a bubble |
 
-Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfernt die App das Original vom Desktop. Wer nur kopieren will, schaltet **Einstellungen → Desktop-Originale nach Übernahme entfernen** aus. Programme, Dateien und Ordner werden nie verschoben. Beim Zurücklegen entsteht zuerst die neue Verknüpfung auf dem Desktop, erst dann verschwindet der Eintrag. Details: [Verknüpfungen und Rückgabe](docs/SHORTCUTS.md).
-
-</details>
-
-<details>
-<summary><b>🧰 Voraussetzungen, Daten und Updates</b></summary>
-
-**Voraussetzungen:** Windows 11 x64. Der Installer bringt alles mit, was die App braucht.
-
-**Deine Daten** liegen bei der installierten Version unter `%LOCALAPPDATA%\Programs\DesktopBubbles\data`. **Einstellungen → Datenordner öffnen** zeigt immer den tatsächlich genutzten Ordner. Unter **Einstellungen → Daten & Werkzeuge** kannst du Sicherungen (`.bubbles`) exportieren und importieren, alle Verknüpfungen auf den Desktop zurücklegen und einen lokalen Diagnosebericht speichern.
-
-**Updates:** Die laufende App im Tray beenden, dann den neuen Installer starten. Deine Bubbles bleiben erhalten, der Installer sichert sie vorher. Eine automatische Update-Installation gibt es nicht; das Tray-Menü kann aber nach neuen Versionen suchen.
-
-**Deinstallieren:** Vorher **Einstellungen → Verknüpfungen auf Desktop zurücklegen** ausführen, sonst liegen übernommene Verknüpfungen nur noch im Datenordner. Die Deinstallation lässt deine Daten stehen.
-
-<details>
-<summary>🆘 <b>Für Umsteiger:</b> portable Version, eigene Datenordner und Autostart</summary>
-
-Die portable Version speichert neben der EXE in `data\` (über `portable.flag`). Ist dieser Ordner nicht beschreibbar, etwa unter Program Files, weicht sie nach `%LOCALAPPDATA%\DesktopBubbles\profiles\<Kennung>` aus. Eigene Speicherorte gehen mit `--data-dir "D:\Mein Ordner"`, `--background` startet ohne Verwaltung.
-
-Vorschau, portable und installierte Version können verschiedene Datenordner haben, die nie automatisch zusammengeführt werden. Beim Umstieg den Ordner mit deinen neuesten Bubbles komplett übernehmen oder vorher exportieren und danach importieren. **Mit Windows starten** danach in genau der Version einschalten, die bleiben soll. Mehr dazu: [Sicher umsteigen](docs/STARTUP.md), [Installer und Datenerhalt](docs/INSTALLER.md).
-
-</details>
+Personal desktop shortcuts are first copied and verified, then the app removes the original from the desktop. To only copy, turn off **Settings → Remove desktop originals after adopting them**. Programs, files and folders are never moved. When returning an item, the new shortcut appears on the desktop first, only then does the entry disappear. Details: [Shortcuts and returning them](docs/SHORTCUTS.md) (German).
 
 </details>
 
 <details>
-<summary><b>⚡ Technik und Sicherheit</b></summary>
+<summary><b>🧰 Requirements, data and updates</b></summary>
 
-**So funktioniert's**
+**Requirements:** Windows 11 x64. The installer brings everything the app needs.
 
-- C# mit WPF und Win32, ohne Browser-Runtime. Die Bubbles sind eigene kleine Fenster, die dem Desktop gehören, keine Explorer-Icons. Keine Hooks, keine Explorer-Patches, nichts, was immer im Vordergrund klebt.
-- **Glas-Effekte:** Für Liquid Glass und Milchglas nimmt die App beim Öffnen einen kleinen Ausschnitt des Bildschirms hinter dem Ordner auf und verarbeitet ihn im Arbeitsspeicher. Die Stelle unter der eigenen Miniatur füllt sie mit dem Desktopbild, das Windows ohne die Bubbles liefert. So bleibt die Miniatur auch in Bildschirmaufnahmen wie OBS durchgehend sichtbar.
-- **Messleiste:** misst nur den eigenen Prozess und nur, solange du sie laufen lässt. Methodik: [Leistung](docs/PERFORMANCE.md).
+**Your data** lives in `%LOCALAPPDATA%\Programs\DesktopBubbles\data` for the installed version. **Settings → Open data folder** always shows the folder actually in use. Under **Settings → Data & tools** you can export and import backups (`.bubbles`), put all shortcuts back on the desktop and save a local diagnostics report.
 
-**Sicherheit und Privatsphäre**
+**Updates:** Quit the running app from the tray, then run the new installer. Your bubbles are kept; the installer backs them up first. There is no automatic update install, but the tray menu can check for new versions.
 
-- Kein Konto, keine Telemetrie, keine automatischen Uploads. Netzwerkzugriffe entstehen nur, wenn du einen Weblink öffnest oder im Tray nach Updates suchst.
-- Bildschirmausschnitte für die Glas-Effekte bleiben im Arbeitsspeicher. Sie werden nie gespeichert oder übertragen.
-- Installation nur im eigenen Benutzerprofil, ohne Adminrechte. Autostart nur auf deinen Klick, über `HKCU\…\Run`.
-- Verknüpfungen werden geprüft kopiert, bevor ein Original verschwindet. Bei Namenskonflikten gibt es einen neuen Namen, bei Fehlern bleibt alles, wie es war.
-- Diagnoseberichte bleiben lokal. Wenn du einen in ein Issue hängst, schau vorher nach privaten Pfaden.
+**Uninstalling:** First run **Settings → Put shortcuts back on the desktop**, otherwise adopted shortcuts only live in the data folder. Uninstalling leaves your data in place.
 
-**Bekannte Grenzen**
+<details>
+<summary>🆘 <b>Switching over:</b> portable version, custom data folders and autostart</summary>
 
-- Normale Fenster dürfen die Bubbles überdecken; die Desktop-Anbindung gilt noch als experimentell.
-- Mehrere Monitore mit gemischter Skalierung, virtuelle Desktops, Cloud- und Netzwerkpfade sowie UAC-Sonderfälle sind noch nicht umfassend getestet. Erfahrungen dazu gern unter [Issues](https://github.com/Hendrik4K/DesktopBubbles/issues).
+The portable version stores its data next to the EXE in `data\` (via `portable.flag`). If that folder is not writable, e.g. under Program Files, it falls back to `%LOCALAPPDATA%\DesktopBubbles\profiles\<id>`. Custom locations work with `--data-dir "D:\My folder"`; `--background` starts without the settings window.
+
+Preview, portable and installed versions can use different data folders, which are never merged automatically. When switching, take over the folder with your newest bubbles completely, or export first and import afterwards. Then turn on **Start with Windows** in exactly the version you want to keep. More: [Switching safely](docs/STARTUP.md), [Installer and data retention](docs/INSTALLER.md) (German).
+
+</details>
 
 </details>
 
 <details>
-<summary><b>🖼️ Bilder und Marken</b></summary>
+<summary><b>⚡ Tech and security</b></summary>
 
-Der Quellcode steht unter der [MIT-Lizenz](LICENSE). Das Seifenblasen-Logo, die Demo-GIFs und Desktop-Aufnahmen gehören **nicht** dazu. App-Symbole in den Bildern stammen aus der Windows-Shell; Steam, Epic Games, Adobe, Apple, iOS und weitere Namen sind Marken ihrer Inhaber. DesktopBubbles ist ein privates Hobbyprojekt und mit keinem dieser Unternehmen verbunden. Die portable Ausgabe enthält die Lizenzhinweise ihrer .NET-Laufzeit. [Branding](src/DesktopBubbles/Assets/README.md), [Änderungen](CHANGELOG.md).
+**How it works**
+
+- C# with WPF and Win32, no browser runtime. The bubbles are small windows of their own, owned by the desktop, not Explorer icons. No hooks, no Explorer patches, nothing that sticks on top of everything.
+- **Glass effects:** For Liquid Glass and frosted glass, the app captures a small area of the screen behind the folder when it opens and processes it in memory. The spot under its own preview is filled from the desktop picture Windows renders without the bubbles. That way the preview stays visible in screen recordings such as OBS, too.
+- **Measurement bar:** measures only the app's own process, and only while you let it run. Method: [Performance](docs/PERFORMANCE.md) (German).
+
+**Security and privacy**
+
+- No account, no telemetry, no automatic uploads. Network access only happens when you open a web link or check for updates in the tray.
+- Screen areas for the glass effects stay in memory. They are never saved or sent anywhere.
+- Installs only into your own user profile, without admin rights. Autostart only on your click, via `HKCU\…\Run`.
+- Shortcuts are copied and verified before an original disappears. Name clashes get a new name; on errors everything stays as it was.
+- Diagnostics reports stay local. If you attach one to an issue, check it for private paths first.
+
+**Known limits**
+
+- Normal windows may cover the bubbles; the desktop attachment is still considered experimental.
+- Multiple monitors with mixed scaling, virtual desktops, cloud and network paths and UAC edge cases are not yet fully tested. Reports are welcome under [Issues](https://github.com/Hendrik4K/DesktopBubbles/issues).
+
+</details>
+
+<details>
+<summary><b>🖼️ Pictures and trademarks</b></summary>
+
+The source code is under the [MIT license](LICENSE). The soap-bubble logo, the demo GIFs and the desktop captures are **not** part of it. App icons in the pictures come from the Windows shell; Steam, Epic Games, Adobe, Apple, iOS and other names are trademarks of their owners. DesktopBubbles is a private hobby project and not affiliated with any of these companies. The portable output includes the license notices of its .NET runtime. [Branding](src/DesktopBubbles/Assets/README.md), [Changes](CHANGELOG.md) (German).
 
 </details>
