@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 26.12.04 · 04.12.2026
 
 - Flüssiger: Milchglas-Ordner öffnen deutlich schneller (Weichzeichner etwa 94 → 10 ms), Liquid Glass rechnet jedes Bewegungsbild rund 30 % schneller und braucht weniger Speicher. Ordner-Symbole laden gleichzeitig statt nacheinander. Das Aussehen bleibt gleich.
 
