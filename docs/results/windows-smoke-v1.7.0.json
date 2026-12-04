@@ -721,7 +721,7 @@
   "HandlesBeforeCycles": 954,
   "HandlesAfterCycles": 954,
   "ManagedDeltaBytes": 121256,
-  "ResourceReport": "D:\\Dokumente\\ChatGPT\\OrdnerBubble\\artifacts\\windows-test-20261027-000700\\diagnostics-20261027-000737-844.json",
+  "ResourceReport": "artifacts\\windows-test-20261027-000700\\diagnostics-20261027-000737-844.json",
   "NotTested": [
     "Echter Explorer-Neustart",
     "Win\u002BD mit Benutzerinteraktion",
