@@ -270,10 +270,13 @@ internal sealed class BubbleWindow : Window
         {
             for (int i = 0; i < 9; i++) grid.Children.Add(new Border { Background = Ui.Resource("Muted"), Opacity = .16, CornerRadius = new CornerRadius(3), Margin = new Thickness(1) });
         }
-        foreach (var item in Group.Items.Take(9))
+        // Ask for all nine icons at once and fill each in as it arrives, instead of one round trip after another.
+        var pending = Group.Items.Take(9).Select(item =>
         {
             var image = new Image { Margin = new Thickness(1), Stretch = Stretch.Uniform };
-            grid.Children.Add(image); image.Source = await app.Icons.Get(app.Resolve(item.Target));
-        }
+            grid.Children.Add(image);
+            return (image, icon: app.Icons.Get(app.Resolve(item.Target)));
+        }).ToList();
+        foreach (var (image, icon) in pending) image.Source = await icon;
     }
 }

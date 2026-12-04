@@ -33,7 +33,7 @@ internal static class LiquidGlass
         return new(pixels, width, height, x, y);
     }
 
-    private static void Box(byte[] pixels, int width, int height, int radius, bool horizontal)
+    internal static void Box(byte[] pixels, int width, int height, int radius, bool horizontal)
     {
         int lines = horizontal ? height : width, length = horizontal ? width : height;
         int stride = horizontal ? 4 : width * 4, lineStep = horizontal ? width * 4 : 4;
@@ -66,7 +66,10 @@ internal static class LiquidGlass
         int ow = Math.Max(1, (int)Math.Ceiling(w * resolution)), oh = Math.Max(1, (int)Math.Ceiling(h * resolution));
         double step = w / (double)ow, stepY = h / (double)oh;
         var src = backdrop.Pixels; int sw = backdrop.Width, sh = backdrop.Height;
-        var dst = new byte[ow * oh * 4];
+        // Every motion frame needs a few megabytes; renting them keeps the large object heap and its
+        // collection pauses out of the animation. BitmapSource.Create copies the pixels.
+        int length = ow * oh * 4;
+        var dst = System.Buffers.ArrayPool<byte>.Shared.Rent(length);
         double hx = w / 2d, hy = h / 2d;
         double radius = Math.Clamp(options.Radius, 0, Math.Min(hx, hy));
         // Strength deepens the bezel relative to the tile, so small miniatures bend as visibly as folders.
@@ -89,17 +92,22 @@ internal static class LiquidGlass
                 double x = (ox + .5) * step, cx = x - hx;
                 double inside = -Distance(cx, cy, hx, hy, radius);
                 double alpha = Math.Clamp(inside / step + .5, 0, 1);
-                if (alpha <= 0) continue;
+                if (alpha <= 0) { int o = (oy * ow + ox) * 4; dst[o] = dst[o + 1] = dst[o + 2] = dst[o + 3] = 0; continue; } // Rented memory is not cleared.
                 double depth = -Distance(cx, cy, hx, hy, shapeRadius);
                 Normal(cx, cy, hx, hy, shapeRadius, out double nx, out double ny);
 
                 // Convex bezel: strongest bend at the outline, none past the bezel.
                 double u = Math.Clamp(depth / bezel, 0, 1), fall = (1 - u) * (1 - u) * (1 - u);
                 double shift = reach * fall;
-                double px = left + x, py = top + y;
-                double r = Sample(src, sw, sh, px + nx * shift * (1 + split), py + ny * shift * (1 + split), 2);
-                double g = Sample(src, sw, sh, px + nx * shift, py + ny * shift, 1);
-                double b = Sample(src, sw, sh, px + nx * shift * (1 - split), py + ny * shift * (1 - split), 0);
+                double px = left + x, py = top + y, r, g, b;
+                // Past the bezel nothing bends: all three channels come from one spot, one lookup.
+                if (shift == 0) SampleAll(src, sw, sh, px, py, out r, out g, out b);
+                else
+                {
+                    r = Sample(src, sw, sh, px + nx * shift * (1 + split), py + ny * shift * (1 + split), 2);
+                    g = Sample(src, sw, sh, px + nx * shift, py + ny * shift, 1);
+                    b = Sample(src, sw, sh, px + nx * shift * (1 - split), py + ny * shift * (1 - split), 0);
+                }
 
                 // Glass lifts saturation a little and settles toward the mode's brightness.
                 double luma = .299 * r + .587 * g + .114 * b;
@@ -109,8 +117,10 @@ internal static class LiquidGlass
                 r += (color.R - r) * tint; g += (color.G - g) * tint; b += (color.B - b) * tint;
 
                 double facing = nx * LightX + ny * LightY;
-                double edge = Math.Exp(-Math.Max(0, inside) / Math.Max(rim, step));
-                double specular = edge * (.22 + .78 * Math.Pow(Math.Max(0, facing), 2) + .45 * Math.Pow(Math.Max(0, -facing), 2));
+                // The rim light has faded to nothing (below 1e-5) a dozen rim widths inside.
+                double rimDepth = Math.Max(0, inside) / Math.Max(rim, step);
+                double front = Math.Max(0, facing), back = Math.Max(0, -facing);
+                double specular = rimDepth > 12 ? 0 : Math.Exp(-rimDepth) * (.22 + .78 * front * front + .45 * back * back);
                 double glow = (1 - u) * (1 - u) * (dark ? .07 : .12);
                 double light = Math.Min(1, specular * (dark ? .7 : .9) + glow);
                 r += (255 - r) * light; g += (255 - g) * light; b += (255 - b) * light;
@@ -120,7 +130,9 @@ internal static class LiquidGlass
                 dst[i + 3] = Channel(255 * alpha);
             }
         });
-        var result = BitmapSource.Create(ow, oh, 96, 96, PixelFormats.Pbgra32, null, dst, ow * 4);
+        BitmapSource result;
+        try { result = BitmapSource.Create(ow, oh, 96, 96, PixelFormats.Pbgra32, null, dst, ow * 4); }
+        finally { System.Buffers.ArrayPool<byte>.Shared.Return(dst); }
         result.Freeze(); return result;
     }
 
@@ -172,6 +184,18 @@ internal static class LiquidGlass
         double top = pixels[(y0 * width + x0) * 4 + channel] * (1 - fx) + pixels[(y0 * width + x1) * 4 + channel] * fx;
         double bottom = pixels[(y1 * width + x0) * 4 + channel] * (1 - fx) + pixels[(y1 * width + x1) * 4 + channel] * fx;
         return top * (1 - fy) + bottom * fy;
+    }
+
+    private static void SampleAll(byte[] pixels, int width, int height, double x, double y, out double r, out double g, out double b)
+    {
+        x = Math.Clamp(x - .5, 0, width - 1); y = Math.Clamp(y - .5, 0, height - 1);
+        int x0 = (int)x, y0 = (int)y, x1 = Math.Min(x0 + 1, width - 1), y1 = Math.Min(y0 + 1, height - 1);
+        double fx = x - x0, fy = y - y0;
+        double w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+        int a = (y0 * width + x0) * 4, c = (y0 * width + x1) * 4, d = (y1 * width + x0) * 4, e = (y1 * width + x1) * 4;
+        b = pixels[a] * w00 + pixels[c] * w10 + pixels[d] * w01 + pixels[e] * w11;
+        g = pixels[a + 1] * w00 + pixels[c + 1] * w10 + pixels[d + 1] * w01 + pixels[e + 1] * w11;
+        r = pixels[a + 2] * w00 + pixels[c + 2] * w10 + pixels[d + 2] * w01 + pixels[e + 2] * w11;
     }
 
     private static byte Channel(double value) => (byte)Math.Clamp(Math.Round(value), 0, 255);

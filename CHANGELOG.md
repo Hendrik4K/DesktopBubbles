@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Flüssiger: Milchglas-Ordner öffnen deutlich schneller (Weichzeichner etwa 94 → 10 ms), Liquid Glass rechnet jedes Bewegungsbild rund 30 % schneller und braucht weniger Speicher. Ordner-Symbole laden gleichzeitig statt nacheinander. Das Aussehen bleibt gleich.
+
 ## 26.11.26 · 26.11.2026
 
 - Neue Versionsnummern: Jede Version heißt jetzt nach ihrem Release-Datum, Jahr.Monat.Tag (26.11.26 = 26. November 2026). Inhaltlich entspricht sie 1.9.0; der Update-Hinweis im Tray zeigt die neue Form.

@@ -1,9 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using DesktopBubbles.Core;
 using Microsoft.Win32;
@@ -91,14 +89,23 @@ internal static class FolderFrost
         var result = new CroppedBitmap(Soften(source, 24), crop); result.Freeze(); return result;
     }
 
+    // Three box passes approximate a Gaussian with sigma = radius / 3 (as WPF's BlurEffect), on all cores.
+    // The former BlurEffect inside a RenderTargetBitmap rendered in software and stalled a large folder's
+    // opening by about 90 ms; this takes a few. Edges repeat their outermost pixels instead of fading out.
     internal static BitmapSource Soften(BitmapSource source, double radius)
     {
-        var image = new Image { Source = source, Stretch = Stretch.Fill,
-            Effect = new BlurEffect { Radius = radius, KernelType = KernelType.Gaussian, RenderingBias = RenderingBias.Performance } };
-        var size = new Size(source.PixelWidth, source.PixelHeight);
-        image.Measure(size); image.Arrange(new Rect(size)); image.UpdateLayout();
-        var target = new RenderTargetBitmap(source.PixelWidth, source.PixelHeight, 96, 96, PixelFormats.Pbgra32);
-        target.Render(image); target.Freeze(); return target;
+        var converted = new FormatConvertedBitmap(source, PixelFormats.Pbgra32, null, 0);
+        int width = converted.PixelWidth, height = converted.PixelHeight;
+        var pixels = new byte[width * height * 4]; converted.CopyPixels(pixels, width * 4, 0);
+        double sigma = radius / 3;
+        int box = Math.Max(1, (int)Math.Round((Math.Sqrt(4 * sigma * sigma + 1) - 1) / 2));
+        for (int pass = 0; pass < 3; pass++)
+        {
+            LiquidGlass.Box(pixels, width, height, box, horizontal: true);
+            LiquidGlass.Box(pixels, width, height, box, horizontal: false);
+        }
+        var result = BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
+        result.Freeze(); return result;
     }
 
     internal static Brush Material(BitmapSource sample, Brush tint)
