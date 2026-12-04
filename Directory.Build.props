@@ -4,5 +4,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>12</LangVersion>
     <Deterministic>true</Deterministic>
+    <!-- Keine lokalen Ordnerpfade in veröffentlichten DLLs (PDB-Verweis, Aufrufer-Infos). -->
+    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
   </PropertyGroup>
 </Project>
