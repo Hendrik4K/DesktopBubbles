@@ -8,7 +8,7 @@
 
 Folders like on your phone, just for your PC. Pack all your launchers or creative apps into one bubble: a click opens it, you pick the app, and once your mouse leaves, it can close by itself. Liquid Glass, matte or frosted background, intensity, size, name on or off: your choice.
 
-<p align="center"><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-win-x64.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/download-portable-dark.svg"><img src="docs/badges/download-portable.svg" height="64" alt="Portable ZIP – no installer needed"></picture></a>&nbsp;<a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-Setup.exe"><img src="docs/badges/download-windows.svg" height="64" alt="Download for Windows 11"></a><br><sub><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest">All downloads and checksums</a> · free, MIT</sub></p>
+<p align="center"><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-win-x64.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/download-portable-dark.svg"><img src="docs/badges/download-portable.svg" height="64" alt="Portable ZIP – no installer needed"></picture></a>&nbsp;<a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-Setup.exe"><img src="docs/badges/download-windows.svg" height="64" alt="Download for Windows 11"></a></p>
 
 <table>
   <tr>

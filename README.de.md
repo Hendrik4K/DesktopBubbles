@@ -8,7 +8,7 @@
 
 Ordner wie auf dem Smartphone, nur für deinen PC. Pack all deine Launcher oder Kreativprogramme in eine Bubble: Ein Klick öffnet sie, du wählst die App, und sobald du mit der Maus weg bist, schließt sie sich auf Wunsch von selbst. Liquid Glass, Matt oder Milchglas als Hintergrund, Intensität, Größe, Name an oder aus: Du wählst frei.
 
-<p align="center"><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-win-x64.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/download-portable-de-dark.svg"><img src="docs/badges/download-portable-de.svg" height="64" alt="Portable ZIP – ohne Installation"></picture></a>&nbsp;<a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-Setup.exe"><img src="docs/badges/download-windows-de.svg" height="64" alt="Download für Windows 11"></a><br><sub><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest">Alle Downloads und Prüfsummen</a> · kostenlos, MIT</sub></p>
+<p align="center"><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-win-x64.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/download-portable-de-dark.svg"><img src="docs/badges/download-portable-de.svg" height="64" alt="Portable ZIP – ohne Installation"></picture></a>&nbsp;<a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-Setup.exe"><img src="docs/badges/download-windows-de.svg" height="64" alt="Download für Windows 11"></a></p>
 
 <table>
   <tr>
