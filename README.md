@@ -1,6 +1,6 @@
-# DesktopBubbles – iPhone-style app folders for the Windows 11 desktop <a href="README.md"><img align="right" src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.de.md"><img align="right" src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/screenshots/sprache.svg" height="22" alt="Language" title="Choose language">
+# DesktopBubbles – App Folders for Windows 11 <a href="README.md"><img align="right" src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.de.md"><img align="right" src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/screenshots/sprache.svg" height="22" alt="Language" title="Choose language">
 
-**Phone-style folders for Windows. In the Liquid Glass style of iOS 27.**
+**iPhone-style folders for Windows. In the Liquid Glass style of iOS 27.**
 
 <p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.04"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
@@ -8,7 +8,7 @@
 
 Folders like on your phone, just for your PC. Pack all your launchers or creative apps into one bubble: a click opens it, you pick the app, and once your mouse leaves, it can close by itself. Liquid Glass, matte or frosted background, intensity, size, name on or off: your choice.
 
-**⬇ [Download for Windows 11](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** (free, MIT, installer or portable ZIP)
+<p align="center"><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-win-x64.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/badges/download-portable-dark.svg"><img src="docs/badges/download-portable.svg" height="64" alt="Portable ZIP – no installer needed"></picture></a>&nbsp;<a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest/download/DesktopBubbles-Setup.exe"><img src="docs/badges/download-windows.svg" height="64" alt="Download for Windows 11"></a><br><sub><a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest">All downloads and checksums</a> · free, MIT</sub></p>
 
 <table>
   <tr>
