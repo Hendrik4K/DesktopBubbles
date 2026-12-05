@@ -1,6 +1,6 @@
 # Änderungen
 
-## Unveröffentlicht
+## 26.12.05.3 · 05.12.2026
 
 - Tray-Menü: Der Update-Knopf neben der Versionszeile öffnet jetzt wirklich die Release-Seite. Bisher startete ein Klick darauf nur eine neue Update-Suche, weil Windows den Klick vor dem Loslassen der Maus meldet.
 
