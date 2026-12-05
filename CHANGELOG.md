@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - Ruhigerer App-Hintergrund: Das Einstellungsfenster und das Tray-Menü bleiben jetzt neutral grau (dunkel) bzw. weiß (hell). Die bisherige App-Farbe heißt **Akzentfarbe** und färbt nur noch Regler, Auswahl und Markierungen, statt sich in den Hintergrund zu mischen (Orange wurde dort zu Braun, Grau wirkte schmutzig). Wer den Hintergrund leicht einfärben will, nimmt dafür die Modusfarbe neben Hell/Dunkel.
+- Installer zweisprachig: Beim Start wählst du Deutsch oder Englisch, die Texte sprechen dich mit du an. **Schließen** sitzt unten links, **Zurück**/**Weiter** rechts. Symbol auf dem Desktop und Eintrag im Startmenü sind vorab an und einzeln abwählbar; ein gelöschtes Symbol kommt beim Update nicht ungefragt zurück. Die Fertig-Seite hat **Problem melden**, und von den Update-Sicherungen bleiben nur die neuesten 5 (ältere in den Papierkorb).
 - Ordner reagieren schneller: Die Öffnungsbewegung startet etwa 50 ms früher (Klick bis erstes Bewegungsbild ≈ 175 → 125 ms), weil ihr durchsichtiges Bewegungsfenster nicht mehr bei jedem Klick neu angelegt, sondern wiederverwendet wird.
 
 ## 26.12.04 · 04.12.2026

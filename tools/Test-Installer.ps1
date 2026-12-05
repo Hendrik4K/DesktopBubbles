@@ -56,6 +56,7 @@ try {
     $ws = New-Object -ComObject WScript.Shell
     $shortcut = $ws.CreateShortcut($lnk)
     Check 'Startmenü-Verknüpfung verwendet den richtigen Programm- und Datenort' ((Test-Path -LiteralPath $lnk) -and $shortcut.TargetPath -eq (Join-Path $program 'DesktopBubbles.exe') -and $shortcut.Arguments -eq '' -and (Test-Path (Join-Path $program 'portable.flag')))
+    Check 'Symbol auf dem Desktop ist ohne Abwahl dabei' (Test-Path -LiteralPath (Join-Path $root 'Desktop\DesktopBubbles.lnk'))
     $data = Join-Path $program 'data'
     New-Item -ItemType Directory -Path (Join-Path $data 'shortcuts\journal') -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $data 'groups.json') -Value '{"Version":6,"Settings":{"BubbleColor":"#123456"},"Groups":[{"Id":"d30f7731-f8e9-4059-a916-3fa5d1c6f49a","Name":"Eigene Testgruppe","Items":[]}]}' -Encoding utf8
@@ -71,9 +72,12 @@ try {
     try { Check 'Laufende Ziel-App blockiert Update ohne Beenden zu erzwingen' ((Run-Installer $buildInfo.Fixture 'running-blocked') -ne 0) }
     finally { $mutex.Dispose() }
     Check 'Blockiertes Update verändert keine Gruppen oder Verknüpfungen' (Same-Tree $expected $data)
+    foreach ($n in 1..6) { New-Item -ItemType Directory -Path (Join-Path $root ('Backups\20200101-00000' + $n)) -Force | Out-Null }
     Check 'Update mit vorhandenen Gruppen erfolgreich' ((Run-Installer $buildInfo.Fixture 'update') -eq 0)
     Check 'Update erhält vollständige Daten bytegenau' (Same-Tree $expected $data)
-    $backup = Get-ChildItem -LiteralPath (Join-Path $root 'Backups') -Directory | Select-Object -First 1
+    $backups = @(Get-ChildItem -LiteralPath (Join-Path $root 'Backups') -Directory | Sort-Object Name)
+    Check 'Nur die neuesten 5 Sicherungen bleiben, ältere im Papierkorb' ($backups.Count -eq 5 -and $backups[0].Name -eq '20200101-000003')
+    $backup = $backups[-1]
     Check 'Geprüfte Sicherung enthält auch Verknüpfungen und Journale' ($null -ne $backup -and (Same-Tree $expected $backup.FullName))
     $locked = [IO.File]::Open((Join-Path $data 'groups.json'), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None)
     try { Check 'Nicht lesbare Datensicherung verhindert Installation' ((Run-Installer $buildInfo.Fixture 'backup-blocked') -ne 0) }
