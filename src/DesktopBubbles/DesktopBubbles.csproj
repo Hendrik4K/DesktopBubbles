@@ -6,8 +6,8 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>DesktopBubbles</AssemblyName>
-    <Version>26.12.4</Version>
-    <InformationalVersion>26.12.04</InformationalVersion>
+    <Version>26.12.5</Version>
+    <InformationalVersion>26.12.05</InformationalVersion>
     <EnableUnsafeBinaryFormatterSerialization>false</EnableUnsafeBinaryFormatterSerialization>
     <ApplicationIcon>Assets\DesktopBubbles.ico</ApplicationIcon>
   </PropertyGroup>
