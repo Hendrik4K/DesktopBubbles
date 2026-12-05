@@ -24,7 +24,7 @@ Folders like on your phone, just for your PC. Pack all your launchers or creativ
 <details>
 <summary><b>🚀 Quick start</b></summary>
 
-1. Download the installer from **[Releases](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** and run it. It installs for your account only, needs no admin rights and ships the .NET runtime. If Windows SmartScreen says "Windows protected your PC": **More info → Run anyway** (the installer is not code-signed).
+1. Click **Download for Windows 11** at the top and run the installer. It installs for your account only, needs no admin rights and ships the .NET runtime. If Windows SmartScreen says "Windows protected your PC": **More info → Run anyway** (the installer is not code-signed).
 2. Start **DesktopBubbles** from Windows Search and create a bubble with **New**.
 3. Drag shortcuts from your desktop onto the bubble.
 4. Click the bubble, pick an app. Done.
@@ -41,7 +41,7 @@ Check first and ask me before every change:
 5. At the end, tell me how to start DesktopBubbles, create a bubble and drag shortcuts into it.
 ```
 
-The app then waits in the notification area; a click on the soap-bubble icon opens the settings. **Tray → Quit** quits it completely. Rather not install? Extract the **portable ZIP** from Releases into a writable folder and start `DesktopBubbles.exe`.
+The app then waits in the notification area; a click on the soap-bubble icon opens the settings. **Tray → Quit** quits it completely. Rather not install? Click **Portable ZIP** at the top and extract it into a writable folder and start `DesktopBubbles.exe`.
 
 The app speaks German and English: switch with the language toggle in the settings.
 

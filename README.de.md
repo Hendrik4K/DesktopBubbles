@@ -24,7 +24,7 @@ Ordner wie auf dem Smartphone, nur für deinen PC. Pack all deine Launcher oder 
 <details>
 <summary><b>🚀 Schnellstart</b></summary>
 
-1. Den Installer unter **[Releases](https://github.com/Hendrik4K/DesktopBubbles/releases/latest)** herunterladen und starten. Er installiert nur für dich, ohne Adminrechte, und bringt die .NET-Laufzeit gleich mit. Meldet Windows SmartScreen „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen** (der Installer ist nicht code-signiert).
+1. Oben auf **Download für Windows 11** klicken und den Installer starten. Er installiert nur für dich, ohne Adminrechte, und bringt die .NET-Laufzeit gleich mit. Meldet Windows SmartScreen „Der Computer wurde durch Windows geschützt“: **Weitere Informationen → Trotzdem ausführen** (der Installer ist nicht code-signiert).
 2. **DesktopBubbles** über die Windows-Suche starten und mit **Neu** eine Bubble anlegen.
 3. Verknüpfungen vom Desktop auf die Bubble ziehen.
 4. Bubble anklicken, App auswählen. Fertig.
@@ -41,7 +41,7 @@ Prüfe zuerst nur und frag mich vor jeder Änderung:
 5. Sag mir am Ende, wie ich DesktopBubbles starte, eine Bubble anlege und Verknüpfungen hineinziehe.
 ```
 
-Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenblasen-Symbol öffnet die Verwaltung. **Tray → Beenden** beendet sie ganz. Lieber ohne Installation? Das **portable ZIP** aus den Releases in einen beschreibbaren Ordner entpacken und `DesktopBubbles.exe` starten.
+Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenblasen-Symbol öffnet die Verwaltung. **Tray → Beenden** beendet sie ganz. Lieber ohne Installation? Oben auf **Portable ZIP** klicken und in einen beschreibbaren Ordner entpacken und `DesktopBubbles.exe` starten.
 
 **Selbst bauen (für Bastler):** Windows 11 x64 und das .NET-8-SDK (oder Visual Studio mit .NET-Desktopentwicklung). Keine NuGet-Abhängigkeiten von Drittanbietern.
 
