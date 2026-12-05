@@ -19,6 +19,36 @@ function Run-Installer([string]$exe, [string]$name, [string[]]$extra = @()) {
     if (!$process.WaitForExit(60000)) { throw "Installer-Fixture läuft länger als erwartet: $($process.Id)" }
     return $process.ExitCode
 }
+# A stand-in for a running app: holds the data-folder mutex and the hidden message window and
+# quits on the installer's "DesktopBubbles.Quit" message, like the real app. Windows PowerShell for WinForms.
+function Start-FakeApp([string]$hash, [string]$name) {
+    $script = Join-Path $root 'fake-app.ps1'
+    if (!(Test-Path -LiteralPath $script)) {
+        Set-Content -LiteralPath $script -Encoding utf8 -Value @'
+param([string]$Title, [string]$MutexName, [string]$Ready)
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @"
+using System; using System.Runtime.InteropServices; using System.Windows.Forms;
+public class FakeApp : NativeWindow {
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string s);
+  uint quit = RegisterWindowMessage("DesktopBubbles.Quit");
+  public FakeApp(string title) { CreateHandle(new CreateParams { Caption = title }); }
+  protected override void WndProc(ref Message m) { if ((uint)m.Msg == quit) Application.ExitThread(); base.WndProc(ref m); }
+}
+"@
+$held = [Threading.Mutex]::new($true, $MutexName)
+$window = [FakeApp]::new($Title)
+Set-Content -LiteralPath $Ready -Value 'ready'
+[Windows.Forms.Application]::Run()
+$held.ReleaseMutex(); $held.Dispose()
+'@
+    }
+    $ready = Join-Path $root ($name + '.ready')
+    $process = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"'+$script+'"'),'-Title',('DesktopBubbles.Message.'+$hash),'-MutexName',('Local\DesktopBubbles-'+$hash),'-Ready',('"'+$ready+'"')) -WindowStyle Hidden -PassThru
+    for ($i = 0; $i -lt 100 -and !(Test-Path -LiteralPath $ready); $i++) { Start-Sleep -Milliseconds 100 }
+    if (!(Test-Path -LiteralPath $ready)) { throw 'Test-App startet nicht.' }
+    return $process
+}
 function Tree-Hashes([string]$directory) {
     $result = @{}
     foreach ($f in @(Get-ChildItem -LiteralPath $directory -File -Recurse)) { $result[$f.FullName.Substring($directory.Length + 1)] = (Get-FileHash -LiteralPath $f.FullName).Hash }
@@ -73,7 +103,13 @@ try {
     finally { $mutex.Dispose() }
     Check 'Blockiertes Update verändert keine Gruppen oder Verknüpfungen' (Same-Tree $expected $data)
     foreach ($n in 1..6) { New-Item -ItemType Directory -Path (Join-Path $root ('Backups\20200101-00000' + $n)) -Force | Out-Null }
-    Check 'Update mit vorhandenen Gruppen erfolgreich' ((Run-Installer $buildInfo.Fixture 'update') -eq 0)
+    $fake = Start-FakeApp $hash 'fake-update'
+    Check 'Update mit vorhandenen Gruppen erfolgreich, auch wenn die App läuft' ((Run-Installer $buildInfo.Fixture 'update') -eq 0)
+    $updateLog = Get-Content -LiteralPath (Join-Path $root 'update.log') -Raw
+    Check 'Laufende App wird über ihre Nachricht sauber beendet' ($fake.WaitForExit(5000) -and $updateLog.Contains('APP_QUIT_CONFIRMED'))
+    $probe = Join-Path $root 'restart-probe.txt'
+    for ($i = 0; $i -lt 100 -and !(Test-Path -LiteralPath $probe); $i++) { Start-Sleep -Milliseconds 100 }
+    Check 'App wird nach dem Update wieder gestartet' ($updateLog.Contains('APP_RESTARTED') -and (Test-Path -LiteralPath $probe))
     Check 'Update erhält vollständige Daten bytegenau' (Same-Tree $expected $data)
     $backups = @(Get-ChildItem -LiteralPath (Join-Path $root 'Backups') -Directory | Sort-Object Name)
     Check 'Nur die neuesten 5 Sicherungen bleiben, ältere im Papierkorb' ($backups.Count -eq 5 -and $backups[0].Name -eq '20200101-000003')
@@ -83,9 +119,15 @@ try {
     try { Check 'Nicht lesbare Datensicherung verhindert Installation' ((Run-Installer $buildInfo.Fixture 'backup-blocked') -ne 0) }
     finally { $locked.Dispose() }
     Check 'Fehlgeschlagene Sicherung lässt Originaldaten unverändert' (Same-Tree $expected $data)
-    Check 'Deinstallation der isolierten Testinstallation erfolgreich' ((Run-Installer (Join-Path $program 'unins000.exe') 'uninstall') -eq 0)
+    $fake = Start-FakeApp $hash 'fake-uninstall'
+    Check 'Deinstallation der isolierten Testinstallation erfolgreich, auch wenn die App läuft' ((Run-Installer (Join-Path $program 'unins000.exe') 'uninstall') -eq 0)
+    Check 'Entfernen beendet die laufende App sauber' ($fake.WaitForExit(5000) -and (Get-Content -LiteralPath (Join-Path $root 'uninstall.log') -Raw).Contains('APP_QUIT_CONFIRMED'))
     Check 'Deinstallation entfernt das Programm und erhält persönliche Daten' (!(Test-Path (Join-Path $program 'DesktopBubbles.exe')) -and (Same-Tree $expected $data))
     Check 'Deinstallation erhält die externe Datensicherung' (Same-Tree $expected $backup.FullName)
+    Check 'Erneute Installation über behaltene Daten erfolgreich' ((Run-Installer $buildInfo.Fixture 'reinstall') -eq 0 -and (Same-Tree $expected $data))
+    Check 'Entfernen mit /DELETEDATA erfolgreich' ((Run-Installer (Join-Path $program 'unins000.exe') 'uninstall-delete' @('/DELETEDATA')) -eq 0)
+    for ($i = 0; $i -lt 50 -and (Test-Path -LiteralPath $program); $i++) { Start-Sleep -Milliseconds 200 }
+    Check 'Einstellungen und Sicherungen landen auf Wunsch im Papierkorb' (!(Test-Path -LiteralPath $data) -and !(Test-Path -LiteralPath (Join-Path $root 'Backups')) -and !(Test-Path -LiteralPath $program))
     Check 'Echte Nutzergruppen und Programmdatei unverändert' (($stateBefore -eq '' -or (Get-FileHash -LiteralPath $realState).Hash -eq $stateBefore) -and ($realExeBefore -eq '' -or (Get-FileHash (Join-Path $realApp 'DesktopBubbles.exe')).Hash -eq $realExeBefore))
     Check 'Echter Autostart und Installationsregistrierung unverändert' ((Read-Autostart) -eq $startupBefore -and (Test-Path -LiteralPath $reg) -eq $registrationBefore)
 }

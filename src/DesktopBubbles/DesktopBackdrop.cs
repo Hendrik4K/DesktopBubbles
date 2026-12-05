@@ -93,7 +93,7 @@ internal static class DesktopBackdrop
         var spot = Rectangle.FromLTRB(r.Left, r.Top, r.Right, r.Bottom);
         lock (gate)
         {
-            if (image is null) return false;
+            if (image is not { } source) return false;
             bool hadLast = lastSpot.TryGetValue(window, out var last);
             lastSpot[window] = spot;
             using var graphics = Graphics.FromImage(sample);
@@ -105,7 +105,7 @@ internal static class DesktopBackdrop
                 var hole = Rectangle.Intersect(where, sampleArea);
                 if (hole.Width <= 0 || hole.Height <= 0) return true;
                 if (!area.Contains(hole)) return false;
-                graphics.DrawImage(image, new Rectangle(hole.X - sampleArea.X, hole.Y - sampleArea.Y, hole.Width, hole.Height),
+                graphics.DrawImage(source, new Rectangle(hole.X - sampleArea.X, hole.Y - sampleArea.Y, hole.Width, hole.Height),
                     new Rectangle(hole.X - area.X, hole.Y - area.Y, hole.Width, hole.Height), GraphicsUnit.Pixel);
                 return true;
             }

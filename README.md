@@ -4,7 +4,7 @@
 
 **iPhone-style folders for Windows. In the Liquid Glass style of iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.05"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.05.2"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
 <p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: dragging the Photoshop shortcut into a bubble, opening the folder, swapping icons and closing it again"></p>
 
@@ -38,7 +38,7 @@ Help me install DesktopBubbles (github.com/Hendrik4K/DesktopBubbles) on this Win
 Check first and ask me before every change:
 1. Is this Windows 11 64-bit? Is DesktopBubbles already installed, or is a portable version running?
 2. Download the latest installer (DesktopBubbles-Setup-*.exe) from the GitHub releases, compare its SHA256 with the .sha256 file next to it and only run it after my OK. It needs no admin rights.
-3. If an older version is running, tell me to quit it from the tray icon first. My bubbles are kept.
+3. If version 26.12.05 or older is running, tell me to quit it from the tray icon first; newer versions are closed and restarted by the installer itself. My bubbles are kept.
 4. Don't move, copy or delete any shortcuts on my desktop; I'll drag them in myself.
 5. At the end, tell me how to start DesktopBubbles, create a bubble and drag shortcuts into it.
 ```
@@ -110,9 +110,9 @@ Personal desktop shortcuts are first copied and verified, then the app removes t
 
 **Your data** lives in `%LOCALAPPDATA%\Programs\DesktopBubbles\data` for the installed version. **Settings → Open data folder** always shows the folder actually in use. Under **Settings → Data & tools** you can export and import backups (`.bubbles`), put all shortcuts back on the desktop and save a local diagnostics report.
 
-**Updates:** Quit the running app from the tray, then run the new installer. Your bubbles are kept; the installer backs them up first. There is no automatic update install, but the tray menu can check for new versions.
+**Updates:** Just run the new installer. It closes a running DesktopBubbles cleanly and starts it again afterwards (version 26.12.05 and older still need **Tray → Quit** first). Your bubbles are kept; the installer backs them up first. There is no automatic update install, but the tray menu can check for new versions.
 
-**Uninstalling:** First run **Settings → Put shortcuts back on the desktop**, otherwise adopted shortcuts only live in the data folder. Uninstalling leaves your data in place.
+**Uninstalling:** First run **Settings → Put shortcuts back on the desktop**, otherwise adopted shortcuts only live in the data folder. Uninstalling then asks **Delete settings too?** With No (preselected) your data stays and a later installation picks up where you left off; with Yes it goes to the recycle bin.
 
 <details>
 <summary>🆘 <b>Switching over:</b> portable version, custom data folders and autostart</summary>

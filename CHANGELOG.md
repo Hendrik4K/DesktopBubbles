@@ -1,5 +1,11 @@
 # Änderungen
 
+## 26.12.05.2 · 05.12.2026
+
+- Installer: Jeder Lauf schreibt ein Setup-Protokoll nach `%TEMP%`. **Problem melden** öffnet ein vorausgefülltes Issue und markiert das Protokoll im Explorer, damit du es nur noch hineinziehen musst.
+- Installer beendet eine laufende App selbst: Statt abzubrechen, bittet er DesktopBubbles, sich normal zu beenden, und startet es nach dem Update wieder im Tray. Das klappt ab dem nächsten Update, weil erst diese Version die Bitte versteht.
+- Entfernen fragt **Einstellungen auch löschen?** (vorgewählt: Nein). Bei Ja kommen Gruppen, Einstellungen und Update-Sicherungen in den Papierkorb.
+
 ## 26.12.05 · 05.12.2026
 
 - Ruhigerer App-Hintergrund: Das Einstellungsfenster und das Tray-Menü bleiben jetzt neutral grau (dunkel) bzw. weiß (hell). Die bisherige App-Farbe heißt **Akzentfarbe** und färbt nur noch Regler, Auswahl und Markierungen, statt sich in den Hintergrund zu mischen (Orange wurde dort zu Braun, Grau wirkte schmutzig). Wer den Hintergrund leicht einfärben will, nimmt dafür die Modusfarbe neben Hell/Dunkel.

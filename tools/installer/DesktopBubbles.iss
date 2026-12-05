@@ -66,6 +66,9 @@ UninstallDisplayName=DesktopBubbles
 ; The language dialog starts on the Windows display language; anything else falls back to English.
 ShowLanguageDialog=yes
 LanguageDetectionMethod=uilanguage
+; Every run writes "Setup Log <date> #nnn.txt" to %TEMP%; "Problem melden" points to it.
+SetupLogging=yes
+UninstallLogging=yes
 
 [Languages]
 Name: english; MessagesFile: compiler:Default.isl
@@ -98,6 +101,11 @@ german.FinishedLabel=DesktopBubbles ist eingerichtet. Du findest es im Startmen�
 german.ClickFinish=Klicke auf „Fertigstellen“, um die Einrichtung zu schließen.
 german.ExitSetupTitle=Einrichtung beenden
 german.ExitSetupMessage=Die Einrichtung ist noch nicht fertig. Wenn du jetzt beendest, wird DesktopBubbles nicht installiert.%n%nDu kannst die Einrichtung später einfach erneut starten.%n%nJetzt beenden?
+german.ConfirmUninstall=%1 entfernen?%n%nOb deine Gruppen und Einstellungen bleiben, fragt dich der nächste Schritt.
+german.UninstallStatusLabel=Einen Moment, %1 wird entfernt.
+german.UninstalledAll=%1 wurde entfernt.
+german.UninstalledMost=%1 wurde entfernt.%n%nEinige Teile ließen sich nicht entfernen. Du kannst sie von Hand löschen.
+german.UninstalledAndNeedsRestart=Um das Entfernen von %1 abzuschließen, muss Windows neu starten.%n%nJetzt neu starten?
 english.WizardLicense=License
 english.LicenseLabel=DesktopBubbles is free and open source (MIT license).
 english.LicenseLabel3=Please read the license and accept it to continue.
@@ -114,12 +122,18 @@ english.FinishedHeadingLabel=Up and running.
 english.FinishedLabelNoIcons=DesktopBubbles is set up.
 english.FinishedLabel=DesktopBubbles is set up. You'll find it in the Start menu and in Windows Search.
 english.ClickFinish=Click Finish to close setup.
+english.ConfirmUninstall=Remove %1?%n%nThe next step asks whether your groups and settings stay.
+english.UninstallStatusLabel=One moment, %1 is being removed.
+english.UninstalledAll=%1 was removed.
+english.UninstalledMost=%1 was removed.%n%nSome parts could not be removed. You can delete them by hand.
 
 [CustomMessages]
 german.DesktopIcon=Symbol auf dem Desktop
 german.StartMenuEntry=Eintrag im Startmenü (auch für die Windows-Suche)
 german.OpenApp=DesktopBubbles öffnen
 german.ReportProblem=Problem melden
+german.ReportTitle=Einrichtung: 
+german.ReportBody=**Was ist passiert?**%n%n%n**Version:** DesktopBubbles %1 (Einrichtung)%n**Windows:** %2%n%nDas Setup-Protokoll ist im geöffneten Explorer-Fenster markiert. Zieh es bitte hier hinein. Es enthält Pfade mit deinem Windows-Benutzernamen; ersetze ihn vorher, wenn du ihn nicht zeigen willst.
 german.PreviewCaption=DesktopBubbles Setup – Vorschau
 german.PreviewLabel=VORSCHAU · keine Installation
 german.PreviewClose=Schließen
@@ -135,13 +149,15 @@ german.DataExisting=Vorhandene Gruppen und Einstellungen gefunden. Sie bleiben b
 german.DataNew=An diesem Ort sind noch keine Gruppen gespeichert. Andere portable Ordner werden nicht automatisch zusammengeführt.
 german.DataProgram=Programm:
 german.DataFolder=Deine Gruppen, Einstellungen und gesicherten Verknüpfungen:
-german.DataBackup=Vor einem Update wird dieser Datenordner vollständig kopiert und geprüft; die neuesten 5 Sicherungen bleiben. Eine Deinstallation entfernt die Programmdateien, behält aber deine Daten und Sicherungen.
+german.DataBackup=Vor einem Update wird dieser Datenordner vollständig kopiert und geprüft; die neuesten 5 Sicherungen bleiben. Beim Entfernen fragt die Einrichtung, ob deine Daten und Sicherungen bleiben sollen.
 german.ReadyProgram=Programm:
 german.ReadyData=Vorhandene Daten bleiben erhalten. Vor einem Update wird eine geprüfte Sicherung erstellt.
 german.FixedFolder=Dieser Installer verwendet den festen Benutzer-Programmordner. Ein abweichendes Ziel wurde nicht übernommen.
-german.CloseAppFirst=Bitte DesktopBubbles über das Tray-Menü → Beenden schließen und erneut versuchen. Die Programmdatei muss beschreibbar sein.
+german.CloseAppFirst=DesktopBubbles ließ sich nicht von selbst beenden. Bitte über das Tray-Menü → Beenden schließen und erneut versuchen.
 german.StillRunning=DesktopBubbles läuft noch. Die Installation wurde abgebrochen.
-german.CloseAppUninstall=Bitte DesktopBubbles über das Tray-Menü → Beenden schließen und die Deinstallation erneut starten.
+german.CloseAppUninstall=DesktopBubbles ließ sich nicht von selbst beenden. Bitte über das Tray-Menü → Beenden schließen und das Entfernen erneut starten.
+german.ReadyRestart=DesktopBubbles läuft gerade. Es wird vor der Installation sauber beendet und danach wieder gestartet.
+german.DeleteSettings=Einstellungen auch löschen?%n%nDeine Gruppen, Einstellungen und Update-Sicherungen kommen in den Papierkorb. Dort kannst du sie bei Bedarf wiederherstellen.%n%nMit „Nein“ bleiben sie erhalten, und eine spätere Installation macht genau da weiter.
 german.PathCheckFailed=Der Programmpfad kann nicht geprüft werden.
 german.BackupFolderFailed=Der Sicherungsordner kann nicht erstellt werden.
 german.BackupLink=Der Datenordner enthält einen Dateisystem-Link. Bitte die Daten vor dem Update manuell sichern.
@@ -154,6 +170,8 @@ english.DesktopIcon=Desktop icon
 english.StartMenuEntry=Start menu entry (also for Windows Search)
 english.OpenApp=Open DesktopBubbles
 english.ReportProblem=Report a problem
+english.ReportTitle=Setup: 
+english.ReportBody=**What happened?**%n%n%n**Version:** DesktopBubbles %1 (setup)%n**Windows:** %2%n%nThe setup log is selected in the Explorer window that just opened. Please drag it in here. It contains paths with your Windows user name; replace it first if you'd rather not share it.
 english.PreviewCaption=DesktopBubbles Setup – Preview
 english.PreviewLabel=PREVIEW · nothing is installed
 english.PreviewClose=Close
@@ -169,13 +187,15 @@ english.DataExisting=Existing groups and settings found. They are kept during th
 english.DataNew=No groups are stored in this location yet. Other portable folders are not merged automatically.
 english.DataProgram=Program:
 english.DataFolder=Your groups, settings and backed-up shortcuts:
-english.DataBackup=Before an update, this data folder is copied in full and verified; the newest 5 backups are kept. Uninstalling removes the program files but keeps your data and backups.
+english.DataBackup=Before an update, this data folder is copied in full and verified; the newest 5 backups are kept. When you uninstall, setup asks whether your data and backups should stay.
 english.ReadyProgram=Program:
 english.ReadyData=Existing data is kept. A verified backup is made before an update.
 english.FixedFolder=This installer always uses the fixed per-user program folder. A different target was not applied.
-english.CloseAppFirst=Please quit DesktopBubbles from the tray menu → Quit and try again. The program file must be writable.
+english.CloseAppFirst=DesktopBubbles could not be closed automatically. Please quit it from the tray menu → Quit and try again.
 english.StillRunning=DesktopBubbles is still running. The installation was cancelled.
-english.CloseAppUninstall=Please quit DesktopBubbles from the tray menu → Quit and start the uninstall again.
+english.CloseAppUninstall=DesktopBubbles could not be closed automatically. Please quit it from the tray menu → Quit and start the removal again.
+english.ReadyRestart=DesktopBubbles is running. It will be closed cleanly before the installation and started again afterwards.
+english.DeleteSettings=Delete settings too?%n%nYour groups, settings and update backups go to the recycle bin, where you can restore them if needed.%n%nChoose No to keep them; a later installation picks up right where you left off.
 english.PathCheckFailed=The program path cannot be checked.
 english.BackupFolderFailed=The backup folder cannot be created.
 english.BackupLink=The data folder contains a file system link. Please back up the data manually before updating.
@@ -204,7 +224,7 @@ Name: "{userdesktop}\DesktopBubbles"; Filename: "{app}\DesktopBubbles.exe"; Work
 #endif
 
 [Run]
-Filename: "{app}\DesktopBubbles.exe"; Description: {cm:OpenApp}; Flags: nowait postinstall skipifsilent; Check: NotPreview
+Filename: "{app}\DesktopBubbles.exe"; Description: {cm:OpenApp}; Flags: nowait postinstall skipifsilent; Check: OfferOpenApp
 #endif
 
 [Code]
@@ -216,6 +236,7 @@ var
   TasksChecked: Boolean;
   BackupDirectory: String;
   BackupMade: Boolean;
+  WasRunning: Boolean;
 
 function FileAttributes(const FileName: String): LongWord;
   external 'GetFileAttributesW@kernel32.dll stdcall';
@@ -224,6 +245,9 @@ function OpenProgramFile(const FileName: String; Access, Sharing, Security, Disp
   external 'CreateFileW@kernel32.dll stdcall';
 function CloseProgramFile(Handle: LongWord): Boolean;
   external 'CloseHandle@kernel32.dll stdcall';
+
+function RegisterWindowMessage(const Name: String): LongInt;
+  external 'RegisterWindowMessageW@user32.dll stdcall';
 
 function MapInvariantCase(const LocaleName: String; Flags: LongWord; const Source: String;
   SourceLength: Integer; Destination: String; DestinationLength: Integer;
@@ -270,11 +294,16 @@ begin
 #endif
 end;
 
-function AppRunning: Boolean;
-var Hash, ProgramFile: String; Handle: LongWord;
+{ The app names its mutex and its hidden message window after this hash of the data folder. }
+function DataHash: String;
 begin
-  Hash := Uppercase(GetSHA256OfString(Utf8Encode(InvariantUpper(InstallDirectory + '\data'))));
-  Result := CheckForMutexes('Local\DesktopBubbles-' + Copy(Hash, 1, 16));
+  Result := Copy(Uppercase(GetSHA256OfString(Utf8Encode(InvariantUpper(InstallDirectory + '\data')))), 1, 16);
+end;
+
+function AppRunning: Boolean;
+var ProgramFile: String; Handle: LongWord;
+begin
+  Result := CheckForMutexes('Local\DesktopBubbles-' + DataHash);
   { Also protect the executable when it was launched with a different --data-dir.
     OPEN_EXISTING requests write access but never writes or truncates the file. }
   ProgramFile := InstallDirectory + '\DesktopBubbles.exe';
@@ -284,6 +313,39 @@ begin
     Result := Handle = $FFFFFFFF;
     if not Result then CloseProgramFile(Handle);
   end;
+end;
+
+{ Asks the running app to quit the normal way (it lays its shortcuts back onto the desktop first)
+  and waits up to 20 seconds. Versions up to 26.12.05 do not know the message and stay running. }
+function QuitRunningApp: Boolean;
+var Window: HWND; I: Integer;
+begin
+  Result := not AppRunning;
+  if Result then Exit;
+  Window := FindWindowByWindowName('DesktopBubbles.Message.' + DataHash);
+  if Window = 0 then begin Log('APP_QUIT_NO_WINDOW'); Exit; end;
+  PostMessage(Window, RegisterWindowMessage('DesktopBubbles.Quit'), 0, 0);
+  Log('APP_QUIT_REQUESTED');
+  for I := 1 to 100 do
+  begin
+    Sleep(200);
+    if not AppRunning then begin Result := True; Log('APP_QUIT_CONFIRMED'); Exit; end;
+  end;
+  Log('APP_QUIT_TIMEOUT');
+end;
+
+function OfferOpenApp: Boolean;
+begin
+  { A running app is started again by setup itself, so the checkbox would only open it twice. }
+  Result := NotPreview and not WasRunning;
+end;
+
+{ Moves a folder to the recycle bin, never deletes it outright. }
+function RecycleFolder(Folder: String): Boolean;
+var Code: Integer;
+begin
+  StringChangeEx(Folder, '''', '''''', True);
+  Result := Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory(''' + Folder + ''', ''OnlyErrorDialogs'', ''SendToRecycleBin'')"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
 end;
 
 procedure CopyDataTree(const Source, Destination: String; var Count: Integer);
@@ -329,10 +391,30 @@ begin
   finally FindClose(Entry); end;
 end;
 
-procedure OpenIssues(Sender: TObject);
-var Code: Integer;
+function UrlEncode(const Text: String): String;
+var Bytes: AnsiString; I, B: Integer;
 begin
-  ShellExec('open', 'https://github.com/Hendrik4K/DesktopBubbles/issues/new', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  Bytes := Utf8Encode(Text); Result := '';
+  for I := 1 to Length(Bytes) do
+  begin
+    B := Ord(Bytes[I]);
+    if ((B >= Ord('A')) and (B <= Ord('Z'))) or ((B >= Ord('a')) and (B <= Ord('z'))) or ((B >= Ord('0')) and (B <= Ord('9')))
+      or (B = Ord('-')) or (B = Ord('.')) or (B = Ord('_')) or (B = Ord('~')) then Result := Result + Chr(B)
+    else Result := Result + '%' + Copy('0123456789ABCDEF', B div 16 + 1, 1) + Copy('0123456789ABCDEF', B mod 16 + 1, 1);
+  end;
+end;
+
+{ Opens a prefilled issue and, on top of it, Explorer with this run's setup log selected for dragging in.
+  Nothing is sent by the setup itself; the user sees and edits everything before submitting. }
+procedure OpenIssues(Sender: TObject);
+var Code: Integer; LogFile, Body: String;
+begin
+  Body := FmtMessage(CustomMessage('ReportBody'), ['{#AppVersion}', GetWindowsVersionString]);
+  ShellExec('open', 'https://github.com/Hendrik4K/DesktopBubbles/issues/new?title=' + UrlEncode(CustomMessage('ReportTitle')) +
+    '&body=' + UrlEncode(Body), '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  LogFile := ExpandConstant('{log}');
+  if (LogFile <> '') and FileExists(LogFile) then
+    ShellExec('', ExpandConstant('{win}\explorer.exe'), '/select,"' + LogFile + '"', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure InitializeWizard;
@@ -425,12 +507,16 @@ begin
   if IsPreview then Result := CustomMessage('PreviewBlocked')
   else if CompareText(RemoveBackslash(ExpandConstant('{app}')), InstallDirectory) <> 0 then
     Result := CustomMessage('FixedFolder')
-  else if AppRunning then Result := CustomMessage('CloseAppFirst');
+  else if AppRunning then
+  begin
+    WasRunning := True;
+    if not QuitRunningApp then Result := CustomMessage('CloseAppFirst');
+  end;
 end;
 
 { Keeps the newest five update backups; older ones go to the recycle bin, never deleted outright. }
 procedure PruneBackups;
-var Entry: TFindRec; Names: TStringList; I, Code: Integer; Folder: String;
+var Entry: TFindRec; Names: TStringList; I: Integer;
 begin
   Names := TStringList.Create;
   try
@@ -443,13 +529,25 @@ begin
     Names.Sort;
     for I := 0 to Names.Count - 6 do
     begin
-      Folder := BackupRoot + '\' + Names[I];
-      StringChangeEx(Folder, '''', '''''', True);
-      if Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), '-NoProfile -NonInteractive -Command "Add-Type -AssemblyName Microsoft.VisualBasic; [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory(''' + Folder + ''', ''OnlyErrorDialogs'', ''SendToRecycleBin'')"', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+      if RecycleFolder(BackupRoot + '\' + Names[I]) then
         Log('DATA_BACKUP_RECYCLED: ' + Names[I])
       else Log('DATA_BACKUP_KEPT: ' + Names[I]);
     end;
   finally Names.Free; end;
+end;
+
+procedure RestartApp;
+var Code: Integer; Arguments: String;
+begin
+#if TestBuild == "1"
+  { The fixture must not run a real instance on the desktop; the launch probe only proves the start. }
+  Arguments := '--launch-probe "{#TestRoot}\restart-probe.txt"';
+#else
+  { Same arguments as the app's own autostart entry, so it comes back quietly in the tray. }
+  Arguments := '--background --data-dir "' + InstallDirectory + '\data" --portable';
+#endif
+  if Exec(InstallDirectory + '\DesktopBubbles.exe', Arguments, InstallDirectory, SW_SHOWNORMAL, ewNoWait, Code) then Log('APP_RESTARTED')
+  else Log('APP_RESTART_FAILED: ' + IntToStr(Code));
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
@@ -472,17 +570,34 @@ begin
     end;
   end;
   if (CurStep = ssPostInstall) and BackupMade then PruneBackups;
+  if (CurStep = ssPostInstall) and WasRunning then RestartApp;
 end;
 
-function InitializeUninstall: Boolean;
+{ Silent removal keeps the data unless /DELETEDATA is given; interactive removal asks, "No" preselected. }
+function DeleteDataWanted: Boolean;
 begin
-  Result := not AppRunning;
-  if not Result then MsgBox(CustomMessage('CloseAppUninstall'), mbInformation, MB_OK);
+  if UninstallSilent then Result := Pos('/DELETEDATA', Uppercase(GetCmdTail)) > 0
+  else Result := MsgBox(CustomMessage('DeleteSettings'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var CurrentCommand, OwnCommand: String;
 begin
+  { After the confirmation: close a running app the normal way, or stop before anything is removed. }
+  if (CurUninstallStep = usAppMutexCheck) and not QuitRunningApp then
+  begin
+    SuppressibleMsgBox(CustomMessage('CloseAppUninstall'), mbInformation, MB_OK, IDOK);
+    Abort;
+  end;
+  if (CurUninstallStep = usPostUninstall) and (DirExists(InstallDirectory + '\data') or DirExists(BackupRoot)) and DeleteDataWanted then
+  begin
+    if DirExists(InstallDirectory + '\data') then
+      if RecycleFolder(InstallDirectory + '\data') then Log('DATA_RECYCLED') else Log('DATA_KEPT');
+    if DirExists(BackupRoot) then
+      if RecycleFolder(BackupRoot) then Log('BACKUPS_RECYCLED') else Log('BACKUPS_KEPT');
+    RemoveDir(InstallDirectory);
+    RemoveDir(ExtractFileDir(BackupRoot));
+  end;
 #if TestBuild != "1" && PreviewOnly != "1"
   if CurUninstallStep = usUninstall then
   begin
@@ -498,5 +613,6 @@ function UpdateReadyMemo(Space, NewLine, MemoUserInfoInfo, MemoDirInfo, MemoType
 begin
   Result := 'DesktopBubbles {#AppVersion}' + NewLine + NewLine + CustomMessage('ReadyProgram') + ' ' + InstallDirectory + NewLine + NewLine +
     CustomMessage('ReadyData') + NewLine + NewLine + MemoTasksInfo;
+  if not IsPreview and AppRunning then Result := Result + NewLine + NewLine + CustomMessage('ReadyRestart');
   if IsPreview then Result := CustomMessage('PreviewReady') + NewLine + NewLine + Result;
 end;

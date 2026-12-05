@@ -28,7 +28,7 @@ Vor dem Upload ZIP-Inhalte auf data, Benutzerverknüpfungen, Logs, SDK-Caches un
 
 Alte App im Tray beenden. Den vollständigen data-Ordner in die neue portable Ausgabe kopieren oder eine .bubbles-Sicherung verwenden. Schema 1 bis 5 wird beim Speichern zu Schema 6 migriert. Gruppen, Ziele und interne Verknüpfungen bleiben erhalten. Transparenzwerte werden global; je Ansicht wird der bisher wirksame Wert der ersten Gruppe übernommen. Alte Ausgaben dürfen denselben migrierten Datenordner nicht öffnen. [Bedienung](../README.de.md).
 
-Der Installer erhält vorhandene Daten am festen Benutzer-Programmort und legt vorher eine geprüfte Sicherung an. Andere portable Datenorte zuerst ausdrücklich sichern und übernehmen; keine automatische Zusammenführung. Vor endgültigem Entfernen gewünschte Verknüpfungen auf Desktop zurücklegen und im Tray beenden. Der Deinstaller erhält Daten und Sicherungen; ein genau auf diese Installation zeigender Autostarteintrag wird entfernt. [Installer-Details](INSTALLER.md).
+Der Installer erhält vorhandene Daten am festen Benutzer-Programmort und legt vorher eine geprüfte Sicherung an. Andere portable Datenorte zuerst ausdrücklich sichern und übernehmen; keine automatische Zusammenführung. Vor endgültigem Entfernen gewünschte Verknüpfungen auf Desktop zurücklegen. Der Deinstaller beendet eine laufende App (ab 26.12.05.2) und fragt, ob Daten und Sicherungen in den Papierkorb sollen (vorgewählt: behalten); ein genau auf diese Installation zeigender Autostarteintrag wird entfernt. [Installer-Details](INSTALLER.md).
 
 ## Weitere Plattformarbeit
 

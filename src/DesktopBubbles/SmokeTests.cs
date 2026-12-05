@@ -66,9 +66,15 @@ internal static class SmokeTests
                 await Task.Delay(150);
                 var coveredHit = Native.WindowFromPoint(new Native.Point { X = (int)(bounds.X + bounds.Width / 2), Y = (int)(bounds.Y + 38) });
                 Check("Normales Verwaltungsfenster überdeckt die Desktop-Bubble", coveredHit == Native.Handle(coveringWindow));
-                coveringWindow.Close(); await Task.Delay(250);
-                var uncoveredHit = Native.WindowFromPoint(new Native.Point { X = (int)(bounds.X + bounds.Width / 2), Y = (int)(bounds.Y + 38) });
-                Check("Bubble nach Schließen des überdeckenden Fensters erreichbar", uncoveredHit == Native.Handle(located));
+                // Windows animates the close; poll for up to 1.5 s instead of one fixed delay.
+                coveringWindow.Close();
+                nint uncoveredHit = 0;
+                for (int attempt = 0; attempt < 10 && uncoveredHit != Native.Handle(located); attempt++)
+                {
+                    await Task.Delay(150);
+                    uncoveredHit = Native.WindowFromPoint(new Native.Point { X = (int)(bounds.X + bounds.Width / 2), Y = (int)(bounds.Y + 38) });
+                }
+                Check("Bubble nach Schließen des überdeckenden Fensters erreichbar", uncoveredHit == Native.Handle(located), $"Bubble=0x{Native.Handle(located):X}, Treffer=0x{uncoveredHit:X}");
             }
             finally
             {

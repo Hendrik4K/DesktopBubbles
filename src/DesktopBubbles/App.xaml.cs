@@ -66,6 +66,8 @@ public partial class App : System.Windows.Application
             string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(DataDirectory.ToUpperInvariant())))[..16];
             mutex = new Mutex(true, @"Local\DesktopBubbles-" + hash, out ownsMutex);
             uint showMessage = Native.RegisterWindowMessage("DesktopBubbles.ShowSettings");
+            // Sent by the installer before an update or uninstall: quit normally, so desktop shortcuts are parked.
+            uint quitMessage = Native.RegisterWindowMessage("DesktopBubbles.Quit");
             if (!ownsMutex)
             {
                 var existing = Native.FindWindow(null, "DesktopBubbles.Message." + hash);
@@ -106,6 +108,7 @@ public partial class App : System.Windows.Application
             {
                 if (m == taskbarMessage) { Log.Write("TaskbarCreated: recovering desktop windows."); ScheduleRecovery(); }
                 if (m == showMessage) ShowSettings();
+                if (m == quitMessage) { Log.Write("Quit requested by setup."); Dispatcher.BeginInvoke(() => Quit()); }
                 if (m == 0x7E) ScheduleRecovery(); // WM_DISPLAYCHANGE
                 if (m == 0x11) Flush(); // WM_QUERYENDSESSION
                 return 0;

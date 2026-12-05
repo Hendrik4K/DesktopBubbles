@@ -4,7 +4,7 @@
 
 **Ordner wie am iPhone, für Windows. Im Liquid-Glass-Style von iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.05"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.05.2"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
 <p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: Photoshop-Verknüpfung in eine Bubble ziehen, Ordner öffnen, Symbole tauschen und wieder schließen"></p>
 
@@ -38,7 +38,7 @@ Hilf mir, DesktopBubbles (github.com/Hendrik4K/DesktopBubbles) auf diesem Window
 Prüfe zuerst nur und frag mich vor jeder Änderung:
 1. Läuft hier Windows 11 64 Bit? Ist DesktopBubbles schon installiert oder läuft eine portable Version?
 2. Lade den neuesten Installer (DesktopBubbles-Setup-*.exe) aus den GitHub-Releases, vergleiche seine SHA256 mit der .sha256-Datei daneben und starte ihn erst nach meinem OK. Adminrechte braucht er nicht.
-3. Läuft schon eine ältere Version, sag mir, dass ich sie vorher über das Tray-Symbol beende. Meine Bubbles bleiben dabei erhalten.
+3. Läuft Version 26.12.05 oder älter, sag mir, dass ich sie vorher über das Tray-Symbol beende; neuere Versionen beendet der Installer selbst und startet sie danach wieder. Meine Bubbles bleiben dabei erhalten.
 4. Verschiebe, kopiere oder lösche keine Verknüpfungen auf meinem Desktop, das mache ich selbst per Drag & Drop.
 5. Sag mir am Ende, wie ich DesktopBubbles starte, eine Bubble anlege und Verknüpfungen hineinziehe.
 ```
@@ -108,9 +108,9 @@ Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfe
 
 **Deine Daten** liegen bei der installierten Version unter `%LOCALAPPDATA%\Programs\DesktopBubbles\data`. **Einstellungen → Datenordner öffnen** zeigt immer den tatsächlich genutzten Ordner. Unter **Einstellungen → Daten & Werkzeuge** kannst du Sicherungen (`.bubbles`) exportieren und importieren, alle Verknüpfungen auf den Desktop zurücklegen und einen lokalen Diagnosebericht speichern.
 
-**Updates:** Die laufende App im Tray beenden, dann den neuen Installer starten. Deine Bubbles bleiben erhalten, der Installer sichert sie vorher. Eine automatische Update-Installation gibt es nicht; das Tray-Menü kann aber nach neuen Versionen suchen.
+**Updates:** Einfach den neuen Installer starten. Er beendet ein laufendes DesktopBubbles sauber und startet es danach wieder (bis Version 26.12.05 vorher noch **Tray → Beenden**). Deine Bubbles bleiben erhalten, der Installer sichert sie vorher. Eine automatische Update-Installation gibt es nicht; das Tray-Menü kann aber nach neuen Versionen suchen.
 
-**Deinstallieren:** Vorher **Einstellungen → Verknüpfungen auf Desktop zurücklegen** ausführen, sonst liegen übernommene Verknüpfungen nur noch im Datenordner. Die Deinstallation lässt deine Daten stehen.
+**Deinstallieren:** Vorher **Einstellungen → Verknüpfungen auf Desktop zurücklegen** ausführen, sonst liegen übernommene Verknüpfungen nur noch im Datenordner. Danach fragt die Deinstallation **Einstellungen auch löschen?** Mit „Nein“ (vorgewählt) bleiben deine Daten, und eine spätere Installation macht dort weiter; mit „Ja“ kommen sie in den Papierkorb.
 
 <details>
 <summary>🆘 <b>Für Umsteiger:</b> portable Version, eigene Datenordner und Autostart</summary>
