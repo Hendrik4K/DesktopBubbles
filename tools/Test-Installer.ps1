@@ -19,6 +19,13 @@ function Run-Installer([string]$exe, [string]$name, [string[]]$extra = @()) {
     if (!$process.WaitForExit(60000)) { throw "Installer-Fixture läuft länger als erwartet: $($process.Id)" }
     return $process.ExitCode
 }
+# unins000.exe hands the work to a copy of itself in %TEMP% (_iu*.tmp) and exits early; that copy deletes
+# unins000.exe last. Wait for it, or a following install races it and loses its fresh uninstaller.
+function Run-Uninstaller([string]$program, [string]$name, [string[]]$extra = @()) {
+    $code = Run-Installer (Join-Path $program 'unins000.exe') $name $extra
+    for ($i = 0; $i -lt 150 -and ((Test-Path -LiteralPath (Join-Path $program 'unins000.exe')) -or @(Get-Process -Name '_iu*' -ErrorAction SilentlyContinue).Count -gt 0); $i++) { Start-Sleep -Milliseconds 200 }
+    return $code
+}
 # A stand-in for a running app: holds the data-folder mutex and the hidden message window and
 # quits on the installer's "DesktopBubbles.Quit" message, like the real app. Windows PowerShell for WinForms.
 function Start-FakeApp([string]$hash, [string]$name) {
@@ -120,12 +127,12 @@ try {
     finally { $locked.Dispose() }
     Check 'Fehlgeschlagene Sicherung lässt Originaldaten unverändert' (Same-Tree $expected $data)
     $fake = Start-FakeApp $hash 'fake-uninstall'
-    Check 'Deinstallation der isolierten Testinstallation erfolgreich, auch wenn die App läuft' ((Run-Installer (Join-Path $program 'unins000.exe') 'uninstall') -eq 0)
+    Check 'Deinstallation der isolierten Testinstallation erfolgreich, auch wenn die App läuft' ((Run-Uninstaller $program 'uninstall') -eq 0)
     Check 'Entfernen beendet die laufende App sauber' ($fake.WaitForExit(5000) -and (Get-Content -LiteralPath (Join-Path $root 'uninstall.log') -Raw).Contains('APP_QUIT_CONFIRMED'))
     Check 'Deinstallation entfernt das Programm und erhält persönliche Daten' (!(Test-Path (Join-Path $program 'DesktopBubbles.exe')) -and (Same-Tree $expected $data))
     Check 'Deinstallation erhält die externe Datensicherung' (Same-Tree $expected $backup.FullName)
     Check 'Erneute Installation über behaltene Daten erfolgreich' ((Run-Installer $buildInfo.Fixture 'reinstall') -eq 0 -and (Same-Tree $expected $data))
-    Check 'Entfernen mit /DELETEDATA erfolgreich' ((Run-Installer (Join-Path $program 'unins000.exe') 'uninstall-delete' @('/DELETEDATA')) -eq 0)
+    Check 'Entfernen mit /DELETEDATA erfolgreich' ((Run-Uninstaller $program 'uninstall-delete' @('/DELETEDATA')) -eq 0)
     for ($i = 0; $i -lt 50 -and (Test-Path -LiteralPath $program); $i++) { Start-Sleep -Milliseconds 200 }
     Check 'Einstellungen und Sicherungen landen auf Wunsch im Papierkorb' (!(Test-Path -LiteralPath $data) -and !(Test-Path -LiteralPath (Join-Path $root 'Backups')) -and !(Test-Path -LiteralPath $program))
     Check 'Echte Nutzergruppen und Programmdatei unverändert' (($stateBefore -eq '' -or (Get-FileHash -LiteralPath $realState).Hash -eq $stateBefore) -and ($realExeBefore -eq '' -or (Get-FileHash (Join-Path $realApp 'DesktopBubbles.exe')).Hash -eq $realExeBefore))
