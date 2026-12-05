@@ -1,4 +1,6 @@
-# DesktopBubbles – App-Ordner für Windows 11 <a href="README.md"><img align="right" src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a><a href="README.de.md"><img align="right" src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a><img align="right" src="docs/screenshots/sprache.svg" height="22" alt="Sprache" title="Sprache wählen">
+<p align="right"><a href="README.de.md"><img src="docs/screenshots/flag-de.svg" height="22" alt="Deutsch" title="Deutsch"></a>&nbsp;<a href="README.md"><img src="docs/screenshots/flag-gb.svg" height="22" alt="English" title="English"></a></p>
+
+# DesktopBubbles – App-Ordner für Windows 11
 
 **Ordner wie am iPhone, für Windows. Im Liquid-Glass-Style von iOS 27.**
 
