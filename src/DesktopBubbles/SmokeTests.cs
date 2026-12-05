@@ -30,6 +30,7 @@ internal static class SmokeTests
             ]
         };
     }
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SendMessageW")] private static extern nint TraySend(nint window, int message, nint wParam, nint lParam);
     public static async Task Run(App app, bool appearanceOnly = false)
     {
         var checks = new List<object>();
@@ -42,6 +43,31 @@ internal static class SmokeTests
         Check("Zwei Desktop-Gruppen erzeugt", app.Bubbles.Count == 2);
         Check("Originalicon geladen", await app.Icons.Get(app.State.Groups[0].Items[0].Target) is not null);
         Check("Gelöschtes Ziel erkannt", !Targets.Exists(Path.Combine(app.DataDirectory, "missing.exe")));
+        // Tray head: WinForms raises Click before MouseUp, so the update button must act on the press,
+        // or a click on it would only start a new check (bug until 26.12.05.2).
+        using (var trayMenu = TrayMenu.Create())
+        {
+            var head = new VersionItem("0.0.0") { Font = trayMenu.Font }; trayMenu.Items.Add(head);
+            string? opened = null; int headClicks = 0; bool? pressedOnClick = null;
+            head.OpenPage = page => opened = page;
+            head.Click += (_, _) => headClicks++;
+            trayMenu.ItemClicked += (_, e) => pressedOnClick = head.ButtonPressed;
+            trayMenu.Closing += (_, e) => e.Cancel = e.CloseReason == System.Windows.Forms.ToolStripDropDownCloseReason.ItemClicked;
+            trayMenu.Show(new System.Drawing.Point(40, 40));
+            head.ShowUpdate("https://example.invalid/release");
+            void Press(System.Drawing.Point p)
+            {
+                var at = (nint)((p.Y << 16) | (p.X & 0xFFFF));
+                TraySend(trayMenu.Handle, 0x0200, 0, at); TraySend(trayMenu.Handle, 0x0201, 1, at); TraySend(trayMenu.Handle, 0x0202, 0, at);
+            }
+            var button = head.UpdateButtonBounds;
+            Press(new System.Drawing.Point(head.Bounds.Left + button.Left + button.Width / 2, head.Bounds.Top + button.Top + button.Height / 2));
+            Check("Tray: Update-Knopf öffnet die Release-Seite statt neu zu suchen", opened == "https://example.invalid/release" && headClicks == 0 && pressedOnClick == true, $"geöffnet={opened ?? "-"}, Suche={headClicks}, Knopf beim Klick={pressedOnClick}");
+            opened = null; pressedOnClick = null;
+            Press(new System.Drawing.Point(head.Bounds.Left + 60, head.Bounds.Top + head.Height / 2));
+            Check("Tray: Klick auf die Versionszeile sucht weiter nach Updates", opened is null && headClicks == 1 && pressedOnClick == false, $"geöffnet={opened ?? "-"}, Suche={headClicks}, Knopf beim Klick={pressedOnClick}");
+            trayMenu.Hide();
+        }
         // Exercise exactly the user's failing path, including Explorer's
         // asynchronous MinimizeAll, rather than moving into a pre-existing gap.
         if (!appearanceOnly)

@@ -1,5 +1,9 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Tray-Menü: Der Update-Knopf neben der Versionszeile öffnet jetzt wirklich die Release-Seite. Bisher startete ein Klick darauf nur eine neue Update-Suche, weil Windows den Klick vor dem Loslassen der Maus meldet.
+
 ## 26.12.05.2 · 05.12.2026
 
 - Installer: Jeder Lauf schreibt ein Setup-Protokoll nach `%TEMP%`. **Problem melden** öffnet ein vorausgefülltes Issue und markiert das Protokoll im Explorer, damit du es nur noch hineinziehen musst.

@@ -145,19 +145,28 @@ internal sealed class VersionItem : Forms.ToolStripMenuItem
     }
     private bool Animating => slide.IsRunning && slide.Elapsed.TotalMilliseconds < OutMs + InMs || glow.IsRunning && glow.Elapsed.TotalMilliseconds < GlowMs || dance.Active;
     private Rectangle UpdateButton => new(TrayMenu.VisibleWidth(this) - 42, (Height - 1 - 28) / 2, 28, 28);
-    public void Reset() { text = Home; color = TrayMenu.Text; releasePage = null; slide.Reset(); glow.Reset(); Invalidate(); }
+    public void Reset() { ButtonPressed = false; text = Home; color = TrayMenu.Text; releasePage = null; slide.Reset(); glow.Reset(); Invalidate(); }
     private void SlideTo(string value, Color tint) { oldText = text; oldColor = color; text = value; color = tint; slide.Restart(); frame.Start(); }
 
+    // Opens the release page; replaceable so the smoke test can click the button without a browser.
+    internal Action<string> OpenPage = page => { try { Process.Start(new ProcessStartInfo(page) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { } };
+    // True while a press on the update button is being handled. The owner reads it in ItemClicked and lets the
+    // menu close, since the page opens in the browser.
+    internal bool ButtonPressed { get; private set; }
+
     protected override void OnMouseEnter(EventArgs e) { base.OnMouseEnter(e); frame.Start(); }
-    protected override void OnMouseUp(Forms.MouseEventArgs e)
+    // WinForms raises Click before MouseUp. Click starts a new check, which hides the button, so MouseUp
+    // would never see it: decide on the press instead and route the click there.
+    protected override void OnMouseDown(Forms.MouseEventArgs e) { ButtonPressed = releasePage is not null && UpdateButton.Contains(e.Location); base.OnMouseDown(e); }
+    protected override void OnClick(EventArgs e)
     {
-        if (releasePage is not null && UpdateButton.Contains(e.Location))
-        {
-            try { Process.Start(new ProcessStartInfo(releasePage) { UseShellExecute = true }); } catch (System.ComponentModel.Win32Exception) { }
-            return;
-        }
-        base.OnMouseUp(e);
+        if (ButtonPressed && releasePage is { } page) { OpenPage(page); return; }
+        base.OnClick(e);
     }
+    protected override void OnMouseUp(Forms.MouseEventArgs e) { base.OnMouseUp(e); ButtonPressed = false; }
+    // Lets the smoke test put the head into the "update available" state without asking GitHub.
+    internal void ShowUpdate(string page) { releasePage = page; text = "DesktopBubbles test"; color = TrayMenu.Amber; Invalidate(); }
+    internal Rectangle UpdateButtonBounds => UpdateButton;
     // The owner keeps the menu open for this click (see App.SetupTray).
     internal async Task Check(string current)
     {

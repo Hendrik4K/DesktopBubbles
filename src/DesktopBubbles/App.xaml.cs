@@ -182,9 +182,10 @@ public partial class App : System.Windows.Application
         var old = tray.ContextMenuStrip;
         var menu = TrayMenu.Create();
         var head = new VersionItem(version) { Font = menu.Font }; menu.Items.Add(head);
-        // The version line checks for updates and must keep the menu open while it does.
+        // The version line checks for updates and must keep the menu open while it does; its update button
+        // opens the release page and lets the menu close.
         bool keepOpen = false;
-        menu.ItemClicked += (_, e) => keepOpen = e.ClickedItem == head;
+        menu.ItemClicked += (_, e) => keepOpen = e.ClickedItem == head && !head.ButtonPressed;
         menu.Closing += (_, e) => { if (keepOpen && e.CloseReason == Forms.ToolStripDropDownCloseReason.ItemClicked) e.Cancel = true; keepOpen = false; };
         head.Click += async (_, _) => await head.Check(version);
         menu.Opening += (_, _) => head.Reset();
