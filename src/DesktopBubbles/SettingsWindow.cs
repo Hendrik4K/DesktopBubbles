@@ -528,7 +528,7 @@ internal sealed class SettingsWindow : Window
             var colorRow = new Grid { MinHeight = Scope == AppearanceScope.App ? 80 : 108 };
             colorRow.ColumnDefinitions.Add(new ColumnDefinition());
             if (Scope == AppearanceScope.Bubbles) { colorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(116) }); colorRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(108) }); }
-            var controls = new StackPanel(); controls.Children.Add(Ui.Text(Scope == AppearanceScope.App ? Loc.T("App-Farbe", "App color") : Loc.T("Farbe", "Color"), 15, weight: FontWeights.SemiBold));
+            var controls = new StackPanel(); controls.Children.Add(Ui.Text(Scope == AppearanceScope.App ? Loc.T("Akzentfarbe", "Accent color") : Loc.T("Farbe", "Color"), 15, weight: FontWeights.SemiBold));
             // The colour circle with a pill folded out to its right, as tall and round as the circle.
             // Its width fits both Loc.T("Ändern", "Change") and Loc.T("Anwenden", "Apply"); only the text changes.
             swatch = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), BorderBrush = Brushes.White, BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center };
@@ -762,7 +762,7 @@ internal sealed class SettingsWindow : Window
         }
         if (ColorButton is not null) ColorButton.IsEnabled = Picker.IsValid;
         if (swatch is not null) swatch.Background = Ui.Brush(Picker.SelectedHex);
-        if (Scope == AppearanceScope.App) surface.Background = Ui.ColorDraft(app.State.Settings, Picker.SelectedHex, application: true);
+        if (Scope == AppearanceScope.App) Ui.SetAccent(Picker.SelectedHex); // Sliders and selections show the draft; the window stays neutral.
         else preview.Background = Ui.ColorDraft(app.State.Settings, Picker.SelectedHex);
     }
     internal void ApplyColorEdit()
@@ -790,6 +790,7 @@ internal sealed class SettingsWindow : Window
             if (modeAction is not null) modeAction.Content = themeSelector;
             modeApplyButton = null;
         }
+        else Ui.SetAccent(app.State.Settings.AppColor); // Drop an unapplied accent draft.
         // Back the same way: the picker fades out completely, then the sliders fade in.
         if (standardDetails is not null) standardDetails.Visibility = Visibility.Visible;
         if (colorOverlay is { } overlay)
@@ -903,12 +904,12 @@ internal sealed class SettingsWindow : Window
         closing.Children.Add(AutoCloseCheckBox); Grid.SetColumn(stepper, 1); closing.Children.Add(stepper); root.Children.Add(closing);
         var colors = new Grid { Margin = new Thickness(0, 4, 0, 0) }; colors.ColumnDefinitions.Add(new ColumnDefinition()); colors.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = "RightControls" });
         LinkColorsCheckBox = new CheckBox { Content = new TextBlock { Text = Loc.T("Bubble-Farben für alle übernehmen", "Use the bubble colors for all"), TextWrapping = TextWrapping.Wrap }, IsChecked = app.State.Settings.LinkBubbleColors, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        LinkColorsCheckBox.ToolTip = Loc.T("Übernimmt die Farbe der ausgewählten Bubble für alle Miniaturen und Ordner. Danach gilt jede Farbänderung für alle. Die App-Farbe bleibt separat.", "Applies the color of the selected bubble to all miniatures and folders. From then on every color change applies to all. The app color stays separate.");
+        LinkColorsCheckBox.ToolTip = Loc.T("Übernimmt die Farbe der ausgewählten Bubble für alle Miniaturen und Ordner. Danach gilt jede Farbänderung für alle. Die Akzentfarbe bleibt separat.", "Applies the color of the selected bubble to all miniatures and folders. From then on every color change applies to all. The accent color stays separate.");
         LinkColorsCheckBox.Click += (_, _) => { AppearancePreferences.LinkColors(app.State, selected, LinkColorsCheckBox.IsChecked == true); app.ApplyAppearance(); };
         colors.Children.Add(LinkColorsCheckBox);
         var reset = Ui.Button(Loc.T("Farben zurücksetzen", "Reset colors"), () => { CancelColorEdit(); AppearancePreferences.ResetColors(app.State); app.ApplySettings(app.State.Settings); });
         reset.Style = (Style)FindResource("ResetColorsButton");
-        reset.ToolTip = Loc.T("Setzt App- und alle Bubble-Farben zurück. Transparenz, Größe und Rundung bleiben erhalten.", "Resets the app color and all bubble colors. Transparency, size and rounding stay as they are.");
+        reset.ToolTip = Loc.T("Setzt Akzent- und alle Bubble-Farben zurück. Transparenz, Größe und Rundung bleiben erhalten.", "Resets the accent color and all bubble colors. Transparency, size and rounding stay as they are.");
         reset.Margin = new Thickness(0); reset.Padding = new Thickness(10, 7, 10, 7); reset.VerticalAlignment = VerticalAlignment.Center;
         reset.HorizontalAlignment = HorizontalAlignment.Stretch; reset.HorizontalContentAlignment = HorizontalAlignment.Center; ResetColorsButton = reset; AutoCloseStepper = stepper;
         Grid.SetColumn(reset, 1); colors.Children.Add(reset); root.Children.Add(colors);

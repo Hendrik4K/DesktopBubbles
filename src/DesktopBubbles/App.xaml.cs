@@ -116,6 +116,7 @@ public partial class App : System.Windows.Application
             SessionEnding += (_, _) => { sessionEnding = true; Flush(); };
             DispatcherUnhandledException += (_, args) => { Log.Write(args.Exception.ToString()); args.Handled = true; Ui.Error(args.Exception); };
             SetupTray();
+            FolderMotion.Warm();
             if (smoke)
             {
                 State = SmokeTests.CreateState(); Loc.Use(State.Settings.Language); Ui.ApplyTheme(State.Settings); Rebuild();

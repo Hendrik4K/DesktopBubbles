@@ -120,7 +120,7 @@ internal sealed class FolderMotion
         if (pending)
         {
             // Not on screen yet: retire the overlay quietly, the miniature never left.
-            pending = false; overlay?.Close(); overlay = null; reveal();
+            pending = false; overlay?.Release(); overlay = null; reveal();
             folder.Dispatcher.BeginInvoke(done); return true;
         }
         if (step is null) return false;
@@ -180,7 +180,7 @@ internal sealed class FolderMotion
         CompositionTarget.Rendering -= OnRendering; step = null; pending = false;
         showSurface();
         foreach (var track in tracks) track.Real.Opacity = 1;
-        overlay?.Close(); overlay = null;
+        overlay?.Release(); overlay = null;
     }
 
     // Snapshot the glass and collect where every icon starts and lands.
@@ -204,7 +204,7 @@ internal sealed class FolderMotion
         // Closest icons leave first, so the grid unfolds outward from the miniature.
         tracks = list.OrderBy(x => Math.Pow(x.Final.X + x.Final.Width / 2 - center.X, 2) + Math.Pow(x.Final.Y + x.Final.Height / 2 - center.Y, 2))
             .Select((x, rank) => x with { Delay = rank * IconStagger }).ToArray();
-        overlay = new GlassOverlay(folder, Union(from, to), glass, tracks.Select(x => x.Ghost), miniature, miniatureRim);
+        overlay = GlassOverlay.Take(folder, Union(from, to), glass, tracks.Select(x => x.Ghost), miniature, miniatureRim);
     }
 
     // Shows the overlay with the first frame already laid out, waits until DWM has composed
@@ -309,31 +309,71 @@ internal sealed class FolderMotion
         return new(left, top, Math.Ceiling(Math.Max(a.X + a.Width, b.X + b.Width)) + room - left, Math.Ceiling(Math.Max(a.Y + a.Height, b.Y + b.Height)) + room - top);
     }
 
+    // Creating the overlay window is the slowest step before a motion can start, so finished
+    // overlays wait hidden for the next motion; a click only fills and shows one.
+    internal static void Warm() => GlassOverlay.Warm();
+
     private sealed class GlassOverlay : Window
     {
-        private readonly Window folder;
-        private readonly Border blob, mini;
-        private readonly Brush snapshot;
-        private readonly PixelRect bounds;
+        private Window folder = null!;
+        private readonly Border blob = new(), mini = new();
+        private Brush snapshot = null!;
+        private PixelRect bounds;
         private double scale = 1;
-        private bool closed;
+        private bool closed, used;
+        // Two cover switching folders, where one folds away while the next opens.
+        private static readonly List<GlassOverlay> spares = [];
+        private const int MaxSpares = 2;
+        private static bool warming;
 
-        public GlassOverlay(Window folder, PixelRect bounds, BitmapSource glass, IEnumerable<Image> icons, Brush? miniature, Brush? miniatureRim)
+        private GlassOverlay()
         {
-            this.folder = folder; this.bounds = bounds;
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; AllowsTransparency = true; Background = Brushes.Transparent;
             ShowInTaskbar = false; ShowActivated = false; Focusable = false; IsHitTestVisible = false; WindowStartupLocation = WindowStartupLocation.Manual;
             Left = -32000; Top = -32000; Width = 1; Height = 1;
+            SourceInitialized += (_, _) =>
+            {
+                var h = Native.Handle(this);
+                long ex = (long)Native.GetWindowLongPtr(h, Native.GwlExStyle);
+                const long transparent = 0x20, noActivate = 0x08000000, toolWindow = 0x80;
+                Native.SetWindowLongPtr(h, Native.GwlExStyle, (nint)(ex | transparent | noActivate | toolWindow));
+            };
+            Closed += (_, _) => { closed = true; spares.Remove(this); if (used) { used = false; alive--; Warm(); } };
+            Native.Handle(this); // Creates the window without showing it.
+        }
+
+        // Prepares the next overlay once the app is idle and no motion is on screen.
+        public static void Warm()
+        {
+            var dispatcher = System.Windows.Application.Current?.Dispatcher;
+            if (spares.Count > 0 || warming || dispatcher is null || dispatcher.HasShutdownStarted) return;
+            warming = true;
+            dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, () =>
+            {
+                warming = false;
+                if (spares.Count == 0 && !Any && !dispatcher.HasShutdownStarted) spares.Add(new GlassOverlay());
+            });
+        }
+
+        public static GlassOverlay Take(Window folder, PixelRect bounds, BitmapSource glass, IEnumerable<Image> icons, Brush? miniature, Brush? miniatureRim)
+        {
+            var overlay = spares.LastOrDefault() ?? new GlassOverlay();
+            spares.Remove(overlay);
+            overlay.Fill(folder, bounds, glass, icons, miniature, miniatureRim);
+            return overlay;
+        }
+
+        private void Fill(Window folder, PixelRect bounds, BitmapSource glass, IEnumerable<Image> icons, Brush? miniature, Brush? miniatureRim)
+        {
+            this.folder = folder; this.bounds = bounds; used = true; alive++;
             snapshot = new ImageBrush(glass) { Stretch = Stretch.Fill }; snapshot.Freeze();
-            blob = new Border { Background = snapshot };
+            blob.Background = snapshot;
             // The miniature's material rides on top of the folder's and crossfades with it.
-            mini = new Border { Background = miniature, BorderBrush = miniatureRim, BorderThickness = new Thickness(miniatureRim is null ? 0 : 1), Opacity = 0 };
+            mini.Background = miniature; mini.BorderBrush = miniatureRim; mini.BorderThickness = new Thickness(miniatureRim is null ? 0 : 1); mini.Opacity = 0;
             // Built and composed invisibly; Reveal swaps it in together with the window it replaces.
             var canvas = new Canvas { Opacity = 0 }; canvas.Children.Add(blob); canvas.Children.Add(mini);
             foreach (var icon in icons) canvas.Children.Add(icon);
             Content = canvas;
-            alive++;
-            Closed += (_, _) => { closed = true; alive--; };
         }
 
         // Open overlays; background captures wait while any is on screen, so they never contain one.
@@ -345,30 +385,37 @@ internal sealed class FolderMotion
         // first lays out frame zero before anything is drawn; ready runs once DWM shows it.
         public void Present(Action first, Action ready)
         {
-            SourceInitialized += (_, _) =>
+            var h = Native.Handle(this);
+            // Directly below the folder window, which stays in front until the overlay is ready.
+            Native.SetWindowPos(h, Native.Handle(folder), (int)Math.Round(bounds.X), (int)Math.Round(bounds.Y), (int)Math.Ceiling(bounds.Width), (int)Math.Ceiling(bounds.Height), 0x0010);
+            scale = Native.GetDpiForWindow(h) / 96d;
+            first();
+            Show();
+            // Loaded runs after the render pass that draws the overlay.
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
             {
-                var h = Native.Handle(this);
-                long ex = (long)Native.GetWindowLongPtr(h, Native.GwlExStyle);
-                const long transparent = 0x20, noActivate = 0x08000000, toolWindow = 0x80;
-                Native.SetWindowLongPtr(h, Native.GwlExStyle, (nint)(ex | transparent | noActivate | toolWindow));
-                // Directly below the folder window, which stays in front until the overlay is ready.
-                Native.SetWindowPos(h, Native.Handle(folder), (int)Math.Round(bounds.X), (int)Math.Round(bounds.Y), (int)Math.Ceiling(bounds.Width), (int)Math.Ceiling(bounds.Height), 0x0010);
-                scale = Native.GetDpiForWindow(h) / 96d;
-                first();
-            };
-            ContentRendered += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Render, () =>
-            {
-                if (closed) return;
+                if (closed || !used) return;
                 Native.DwmFlush(); // Wait for the composition that contains the overlay.
                 ready();
             });
-            Show();
+        }
+
+        // Hidden, emptied and shrunk to a pixel, the window waits for the next motion.
+        public void Release()
+        {
+            if (closed || !used) return;
+            used = false; alive--;
+            Hide();
+            if (Content is Canvas canvas) canvas.Children.Clear(); // blob and mini move to the next canvas.
+            Content = null; blob.Background = null; mini.Background = null; mini.BorderBrush = null; snapshot = null!; folder = null!;
+            Native.SetWindowPos(Native.Handle(this), 0, -32000, -32000, 1, 1, 0x0010 | 0x0004);
+            if (spares.Count < MaxSpares) spares.Add(this); else Close();
         }
 
         // Leave after the window above has had two compositions to show its replacement.
         public void Retire()
         {
-            Dispatcher.InvokeAsync(async () => { Native.DwmFlush(); await Task.Delay(50); if (!closed) Close(); });
+            Dispatcher.InvokeAsync(async () => { Native.DwmFlush(); await Task.Delay(50); Release(); });
         }
 
         public void Glass(PixelRect rect, double radius, Brush? material, double miniature)

@@ -4,6 +4,66 @@ DesktopBubbles verwendet keine dauerhafte Render-Schleife und kein regelmäßige
 
 Die nachfolgenden Werte sind lokale Momentaufnahmen und keine Zusage für andere PCs oder Spiele. Die abschließenden Rohberichte stehen unter `docs/results`.
 
+## Version 26.12.04 · Messung vom 05.12.2026
+
+Verglichen werden die Release-Builds 26.12.04 und 26.11.26 auf demselben PC (Windows 10.0.26300.0, .NET 8.0.32, 16 logische Prozessoren), direkt nacheinander. Auf dem PC liefen nebenbei normale Programme, die Werte streuen deshalb etwas.
+
+### Glas-Effekte vorher und nachher
+
+Ein kleines Messprogramm ruft die Glas-Routinen der App direkt auf, mit gleichen künstlichen Bildern für beide Versionen. Jede Zeile ist der Median aus 41 Wiederholungen (Bewegung 9, Milchglas 7). Je Version gab es 5 abwechselnde Läufe; die Tabelle zeigt den Median dieser 5 Läufe.
+
+| Messung | 26.11.26 | 26.12.04 | Änderung |
+| --- | ---: | ---: | ---: |
+| Milchglas-Weichzeichner, Ordner 1050 × 750 | 109,5 ms | 13,1 ms | −88 % |
+| Liquid Glass, 60 Bewegungsbilder (Ordner wächst 300 → 1050 px) | 87,7 ms | 65,3 ms | −26 % |
+| Liquid Glass, ein Bewegungsbild 600 × 430 | 1,25 ms | 0,69 ms | −45 % |
+| Liquid Glass, ruhender Ordner 1050 × 750 | 12,2 ms | 10,1 ms | −17 % |
+| Liquid Glass, Hintergrund vorbereiten 1400 × 1000 | 17,9 ms | 14,0 ms | −22 % |
+| Liquid Glass, Hintergrund vorbereiten Miniatur 186 × 186 | 1,39 ms | 1,68 ms | +21 % |
+
+Der Milchglas-Ordner öffnet damit spürbar schneller; vorher dauerte allein der Weichzeichner so lange wie gut sechs Bilder bei 60 Hz. Die Miniatur-Vorbereitung ist minimal langsamer, liegt aber in beiden Versionen bei 1 bis 2 ms und damit im Rauschen. Rohdaten: `glass-bench-v26.12.04.txt`.
+
+### Gesamte App nach Interaktionen
+
+Windows-Test (`Test-Windows.ps1`) mit 194 Prüfungen, 60 Öffnungszyklen und zehnsekündiger Prozessmessung danach.
+
+| Messgröße | 26.11.26 | 26.12.04 |
+| --- | ---: | ---: |
+| CPU alle Prozessoren / ein Prozessor | 0,1367 % / 2,1874 % | 0,0586 % / 0,9374 % |
+| Working Set / Private Bytes | 287,98 / 206,63 MiB | 289,89 / 206,77 MiB |
+| Managed Heap | 11,92 MiB | 10,91 MiB |
+| Handles vor/nach Leerlaufmessung | 1111 / 1068 | 1109 / 1072 |
+| Handles vor/nach 60 Öffnungszyklen | 956 / 955 | 997 / 950 |
+| Öffnen bis Dispatcher-Idle, Median / Maximum | 227,49 / 295,40 ms | 236,75 / 462,14 ms |
+| GPU und Gaming-Frametimes | Nicht gemessen | Nicht gemessen |
+
+Beide Versionen liegen beim Speicher gleichauf; der CPU-Leerlauf ist in beiden sehr niedrig, der Unterschied liegt bei zehn Sekunden Messfenster im Rauschen. Die Zyklen öffnen einen normalen Ordner ohne Milchglas und ohne Liquid Glass, deshalb wirkt die Optimierung dort nicht.
+
+Die Öffnungszeit ist seit 1.8.0 nicht mehr mit den älteren Werten (bis 1.7.0 etwa 45 bis 52 ms) vergleichbar; warum, steht im nächsten Abschnitt. Rohdaten: `windows-smoke-v26.12.04.json`, `windows-smoke-v26.11.26.json` und die zugehörigen `resources-…-after-interactions.json`.
+
+### Öffnen eines Ordners, nachgemessen am 05.12.2026
+
+Mit Zeitstempeln an jedem Schritt zwischen Klick und Start der Bewegung (nicht im Release enthalten) hat sich gezeigt: Die Zeit bis Dispatcher-Idle enthält **nicht** die federnde Bewegung selbst. Die läuft danach noch rund 600 ms über `CompositionTarget.Rendering`. Gemessen wird die Vorbereitung bis zum ersten Bewegungsbild. Seit 1.8.0 braucht die Bewegung ein zweites, durchsichtiges Fenster über dem Ordner. Typischer Ablauf vorher, in ms ab Klick:
+
+| Schritt | Zeit |
+| --- | ---: |
+| Ordnerfenster anlegen, bis `Loaded` | 33–47 |
+| Symbole einsetzen, Position berechnen, Glas-Schnappschuss | bis ≈ 50–65 |
+| Bewegungsfenster neu anlegen und erstmals zeigen | +60–90 |
+| Ordnerfenster fertig zeigen, DWM hat das erste Bild | bis ≈ 150–220 |
+
+Ohne Animation dauert das Öffnen nur etwa 65–90 ms. Teuer war also das Anlegen des Bewegungsfensters bei jedem Klick.
+
+**Änderung (unveröffentlicht):** Das Bewegungsfenster wird einmal im Leerlauf angelegt und danach wiederverwendet. Nach jeder Bewegung wird es versteckt, geleert und auf ein Pixel verkleinert. Höchstens zwei warten bereit, damit auch der Wechsel zwischen zwei Ordnern (einer faltet zu, der nächste öffnet) kein neues Fenster braucht. Gleicher PC, Windows-Test mit 198 Prüfungen, zwei Läufe:
+
+| Messgröße | 26.12.04 | Unveröffentlicht |
+| --- | ---: | ---: |
+| Öffnen bis Dispatcher-Idle, Median / Maximum (60 Zyklen) | 236,75 / 462,14 ms | 166,0–168,4 / 219,4–233,3 ms |
+| Klick bis erstes Bewegungsbild, Median aus 8 Öffnungen | ≈ 175 ms | ≈ 125 ms |
+| Handles vor/nach 60 Öffnungszyklen | 997 / 950 | 1047–1057 / 1000 |
+
+Die beiden wartenden Fenster kosten dauerhaft etwa 50 Handles und je ein unsichtbares 1 × 1-Pixel-Fenster. Sie wachsen nicht weiter, das prüft der Windows-Test. Der verbleibende Hauptanteil ist das Anlegen des Ordnerfensters selbst (≈ 35–45 ms) und das erste Zeichnen beider Fenster. Rohdaten: `windows-smoke-oeffnen-20261205.json` mit `…-diagnostics.json`.
+
 ## Version 1.4.1 nach Interaktionen · 24.10.2026
 
 92 native Prüfungen und 60 Öffnungszyklen; Verwaltung und Raster danach geschlossen, Tracking aus. Zehnsekündige lokale Prozessmessung, Windows 10.0.26300.0, .NET 8.0.32, 16 logische Prozessoren.

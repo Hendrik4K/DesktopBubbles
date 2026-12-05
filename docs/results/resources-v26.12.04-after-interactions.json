@@ -1,0 +1,23 @@
+{
+  "Timestamp": "2026-12-05T06:11:21.1927486+01:00",
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "Runtime": "8.0.32",
+  "DurationSeconds": 10.001469,
+  "LogicalProcessors": 16,
+  "CpuPercentOneCore": 0.937362301477913,
+  "CpuPercentAllCores": 0.05858514384236956,
+  "WorkingSetMiB": 289.89453125,
+  "PrivateMiB": 206.7734375,
+  "ManagedMiB": 10.907829284667969,
+  "HandlesBefore": 1109,
+  "HandlesAfter": 1072,
+  "GdiObjects": 141,
+  "UserObjects": 65,
+  "IconCache": 7,
+  "Groups": 2,
+  "DesktopMode": "Desktop-Modus · eigenes Bubble-Fenster",
+  "PopupOpen": false,
+  "Gpu": "Nicht gemessen",
+  "GamingFrametimes": "Nicht gemessen",
+  "Note": "Momentaufnahme dieses Prozesses. Keine Aussage über Spiele-Frametimes oder alle Hardwarekonfigurationen."
+}

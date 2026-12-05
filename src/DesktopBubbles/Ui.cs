@@ -12,7 +12,7 @@ internal static class Ui
 {
     public const double AppRadius = 8, BubbleRadius = 20;
     public static bool Dark { get; private set; }
-    private static Color materialBasis = Color.FromRgb(235, 233, 244);
+    private static Color materialBasis = Color.FromRgb(250, 250, 250);
     public static SolidColorBrush Brush(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
     public static SolidColorBrush Resource(string name) => (SolidColorBrush)System.Windows.Application.Current.FindResource(name);
     public static void ApplyTheme(BubbleSettings settings, string? modeDraft = null, double? modeOpacityDraft = null)
@@ -168,9 +168,16 @@ internal static class Ui
         window.Background = window.AllowsTransparency || (use && result == 0) ? Brushes.Transparent : Resource("Surface");
         Log.Write($"DWM backdrop={use}, HRESULT=0x{result:X8}");
     }
-    public static Brush AppGlass(BubbleSettings settings) => Material(settings.AppColor, settings.AppOpacity, settings.Glass > .65);
-    public static Brush ColorDraft(BubbleSettings settings, string color, bool application = false)
-        => Material(color, application ? settings.AppOpacity : settings.Opacity, settings.Glass > .65);
+    // The app window stays neutral: only the mode color (gray by default) forms its surface. The
+    // accent color never tints it; mixed into a dark base, a saturated accent turned to mud (orange → brown).
+    public static Brush AppGlass(BubbleSettings settings) => Material(materialBasis, settings.AppOpacity, settings.Glass > .65);
+    // The accent color only marks controls (sliders, selections, focus); a draft previews live.
+    public static void SetAccent(string hex)
+    {
+        if (!SystemParameters.HighContrast && ColorValue.TryParse(hex, out _)) System.Windows.Application.Current.Resources["Accent"] = Brush(hex);
+    }
+    public static Brush ColorDraft(BubbleSettings settings, string color)
+        => Material(color, settings.Opacity, settings.Glass > .65);
     public static Brush Glass(BubbleSettings settings, BubbleGroup? group = null)
     {
         return Material(AppearancePreferences.Color(settings, group), Math.Clamp(settings.Opacity, 0, .95), settings.Glass > .65);
@@ -197,13 +204,17 @@ internal static class Ui
         => !SystemParameters.HighContrast && settings.Opacity <= 0 ? Brushes.Transparent : GlassRim();
     private static Brush Material(string tint, double opacity, bool matte)
     {
+        ColorValue.TryParse(tint, out var rgb);
+        return Material(Color.FromRgb(rgb.R, rgb.G, rgb.B), opacity, matte);
+    }
+    private static Brush Material(Color rgb, double opacity, bool matte)
+    {
         if (SystemParameters.HighContrast) return SystemColors.WindowBrush;
         if (opacity <= 0) return Brushes.Transparent;
         // Matte has a denser neutral body; clear leaves more of the real background visible.
         // Every highlight scales with opacity, so zero really removes the whole background.
         double amount = matte ? .12 : .48;
         double alpha = opacity * (matte ? 1 : .48);
-        ColorValue.TryParse(tint, out var rgb);
         var basis = materialBasis;
         var color = Color.FromArgb((byte)(255 * alpha), (byte)(basis.R * (1 - amount) + rgb.R * amount),
             (byte)(basis.G * (1 - amount) + rgb.G * amount), (byte)(basis.B * (1 - amount) + rgb.B * amount));

@@ -24,7 +24,7 @@ internal static class TrayMenu
     internal static void Theme()
     {
         Surface = Gdi("Surface"); Text = Gdi("Ink"); Muted = Gdi("Muted"); Line = Gdi("Line"); Hover = Gdi("HoverFill");
-        SurfaceEnd = Mix(Surface, Gdi("Accent"), .14);
+        SurfaceEnd = Mix(Surface, Text, .04); // Neutral, like the settings window; the accent never tints surfaces.
     }
     private static Color Gdi(string key) { var c = Ui.Resource(key).Color; return Color.FromArgb(255, c.R, c.G, c.B); }
     private static Color Mix(Color a, Color b, double t)

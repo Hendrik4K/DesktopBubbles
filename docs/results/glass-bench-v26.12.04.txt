@@ -1,0 +1,93 @@
+Glas-Benchmark DesktopBubbles 26.11.26 (base) gegen 26.12.04 (new), 05.12.2026
+Je Version 5 Läufe abwechselnd; Zeilen = Median aus 41 Wiederholungen (Motion 9, Frost 7)
+
+== perf\base-1.txt
+Prepare tile sample (186x186)                median    1,21 ms   max    2,13 ms   gen2 0
+Render tile lens (114x114)                   median    2,98 ms   max    3,73 ms   gen2 0
+Prepare folder path (1400x1000)              median   16,88 ms   max   21,59 ms   gen2 11
+Render folder lens full (1050x750)           median   12,21 ms   max   86,55 ms   gen2 11
+Render folder motion frame half-res          median    2,50 ms   max    7,69 ms   gen2 4
+Motion: 60 frames growing 300->1050          median  101,16 ms   max  121,41 ms   gen2 29
+Render motion frame mid-size (600x430)       median    1,25 ms   max    2,92 ms   gen2 2
+Frost Blur folder (1122x822, r24)            median  109,52 ms   max  117,01 ms   gen2 4
+== perf\base-2.txt
+Prepare tile sample (186x186)                median    1,39 ms   max    2,16 ms   gen2 0
+Render tile lens (114x114)                   median    0,60 ms   max    1,15 ms   gen2 0
+Prepare folder path (1400x1000)              median   15,57 ms   max   25,76 ms   gen2 14
+Render folder lens full (1050x750)           median   12,41 ms   max   80,01 ms   gen2 12
+Render folder motion frame half-res          median    3,53 ms   max   14,11 ms   gen2 4
+Motion: 60 frames growing 300->1050          median   84,81 ms   max   89,20 ms   gen2 29
+Render motion frame mid-size (600x430)       median    0,97 ms   max    3,04 ms   gen2 2
+Frost Blur folder (1122x822, r24)            median  104,10 ms   max  111,42 ms   gen2 3
+== perf\base-3.txt
+Prepare tile sample (186x186)                median    1,45 ms   max    2,59 ms   gen2 0
+Render tile lens (114x114)                   median    0,61 ms   max    1,71 ms   gen2 0
+Prepare folder path (1400x1000)              median   18,25 ms   max   64,69 ms   gen2 12
+Render folder lens full (1050x750)           median    8,98 ms   max  105,37 ms   gen2 12
+Render folder motion frame half-res          median    2,65 ms   max    9,97 ms   gen2 5
+Motion: 60 frames growing 300->1050          median   82,04 ms   max   93,70 ms   gen2 28
+Render motion frame mid-size (600x430)       median    1,03 ms   max    1,82 ms   gen2 1
+Frost Blur folder (1122x822, r24)            median  100,24 ms   max  103,38 ms   gen2 3
+== perf\base-4.txt
+Prepare tile sample (186x186)                median    2,12 ms   max    3,18 ms   gen2 0
+Render tile lens (114x114)                   median    2,41 ms   max    3,54 ms   gen2 0
+Prepare folder path (1400x1000)              median   17,93 ms   max   35,84 ms   gen2 14
+Render folder lens full (1050x750)           median    9,74 ms   max   82,46 ms   gen2 10
+Render folder motion frame half-res          median    2,68 ms   max    7,77 ms   gen2 5
+Motion: 60 frames growing 300->1050          median   87,73 ms   max  106,14 ms   gen2 30
+Render motion frame mid-size (600x430)       median    1,26 ms   max    2,54 ms   gen2 1
+Frost Blur folder (1122x822, r24)            median  123,44 ms   max  166,97 ms   gen2 3
+== perf\base-5.txt
+Prepare tile sample (186x186)                median    1,39 ms   max    3,35 ms   gen2 0
+Render tile lens (114x114)                   median    2,44 ms   max    3,21 ms   gen2 0
+Prepare folder path (1400x1000)              median   19,09 ms   max   27,95 ms   gen2 12
+Render folder lens full (1050x750)           median   13,94 ms   max   83,46 ms   gen2 11
+Render folder motion frame half-res          median    3,23 ms   max   12,34 ms   gen2 4
+Motion: 60 frames growing 300->1050          median   98,63 ms   max  110,02 ms   gen2 30
+Render motion frame mid-size (600x430)       median    1,29 ms   max    2,55 ms   gen2 1
+Frost Blur folder (1122x822, r24)            median  123,19 ms   max  149,19 ms   gen2 3
+== perf\new-1.txt
+Prepare tile sample (186x186)                median    1,69 ms   max    3,37 ms   gen2 0
+Render tile lens (114x114)                   median    0,79 ms   max    4,31 ms   gen2 0
+Prepare folder path (1400x1000)              median   13,97 ms   max   32,45 ms   gen2 10
+Render folder lens full (1050x750)           median   18,86 ms   max  109,97 ms   gen2 10
+Render folder motion frame half-res          median    1,91 ms   max    3,88 ms   gen2 6
+Motion: 60 frames growing 300->1050          median   90,96 ms   max  101,45 ms   gen2 28
+Render motion frame mid-size (600x430)       median    0,78 ms   max    2,25 ms   gen2 2
+Frost Blur folder (1122x822, r24)            median   15,36 ms   max   18,98 ms   gen2 2
+== perf\new-2.txt
+Prepare tile sample (186x186)                median    1,68 ms   max    2,82 ms   gen2 0
+Render tile lens (114x114)                   median    0,74 ms   max    1,54 ms   gen2 0
+Prepare folder path (1400x1000)              median   12,26 ms   max   19,92 ms   gen2 10
+Render folder lens full (1050x750)           median   10,13 ms   max   77,85 ms   gen2 6
+Render folder motion frame half-res          median    2,48 ms   max    4,30 ms   gen2 3
+Motion: 60 frames growing 300->1050          median   65,25 ms   max   76,66 ms   gen2 20
+Render motion frame mid-size (600x430)       median    0,67 ms   max    1,73 ms   gen2 2
+Frost Blur folder (1122x822, r24)            median   12,68 ms   max   20,78 ms   gen2 2
+== perf\new-3.txt
+Prepare tile sample (186x186)                median    2,05 ms   max    8,90 ms   gen2 0
+Render tile lens (114x114)                   median    0,64 ms   max    3,36 ms   gen2 0
+Prepare folder path (1400x1000)              median   15,64 ms   max   59,17 ms   gen2 11
+Render folder lens full (1050x750)           median    6,60 ms   max   31,90 ms   gen2 11
+Render folder motion frame half-res          median    1,79 ms   max    2,92 ms   gen2 5
+Motion: 60 frames growing 300->1050          median   57,38 ms   max   63,60 ms   gen2 24
+Render motion frame mid-size (600x430)       median    0,69 ms   max    2,19 ms   gen2 1
+Frost Blur folder (1122x822, r24)            median   12,21 ms   max   15,55 ms   gen2 2
+== perf\new-4.txt
+Prepare tile sample (186x186)                median    1,34 ms   max    2,43 ms   gen2 0
+Render tile lens (114x114)                   median    0,52 ms   max    1,22 ms   gen2 0
+Prepare folder path (1400x1000)              median   11,16 ms   max   17,75 ms   gen2 12
+Render folder lens full (1050x750)           median   19,26 ms   max  105,90 ms   gen2 6
+Render folder motion frame half-res          median    7,43 ms   max   24,27 ms   gen2 2
+Motion: 60 frames growing 300->1050          median   56,68 ms   max   64,84 ms   gen2 27
+Render motion frame mid-size (600x430)       median    0,65 ms   max    1,49 ms   gen2 2
+Frost Blur folder (1122x822, r24)            median   13,60 ms   max   15,86 ms   gen2 2
+== perf\new-5.txt
+Prepare tile sample (186x186)                median    1,48 ms   max    3,10 ms   gen2 0
+Render tile lens (114x114)                   median    0,60 ms   max    1,60 ms   gen2 0
+Prepare folder path (1400x1000)              median   15,49 ms   max   23,36 ms   gen2 12
+Render folder lens full (1050x750)           median    7,89 ms   max  107,31 ms   gen2 8
+Render folder motion frame half-res          median    2,38 ms   max    4,33 ms   gen2 4
+Motion: 60 frames growing 300->1050          median   90,87 ms   max  102,65 ms   gen2 21
+Render motion frame mid-size (600x430)       median    0,70 ms   max    1,17 ms   gen2 1
+Frost Blur folder (1122x822, r24)            median   13,13 ms   max   17,19 ms   gen2 2

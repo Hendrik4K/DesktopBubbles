@@ -65,17 +65,27 @@ internal static class AppearanceTests
         {
             var state = new BubbleState { Settings = new BubbleSettings { LightModeColor = "#FFEEDD", LightModeOpacity = .4, DarkModeOpacity = 1 } };
             var light = ThemePalette.Create(state.Settings, false); var dark = ThemePalette.Create(state.Settings, true);
-            assert(light.ControlFill.StartsWith("#66") && light.Ink == "#000000" && dark.ControlFill == "#383348");
+            assert(light.ControlFill.StartsWith("#66") && light.Ink == "#000000" && dark.ControlFill == "#2C2C30");
             string path = Path.Combine(fixtureRoot, "mode-opacity.json");
             try { new StateStore(path).Save(state); var loaded = StateStore.Read(path); assert(loaded.Settings.LightModeOpacity == .4 && loaded.Settings.DarkModeOpacity == 1); }
             finally { File.Delete(path); }
             state.Settings.LightModeOpacity = 0; assert(ThemePalette.Create(state.Settings, false).ControlFill.StartsWith("#00"));
             state.Settings.LightModeOpacity = double.NaN; state.Settings.DarkModeOpacity = -2; StateStore.Validate(state); assert(state.Settings.LightModeOpacity == 1 && state.Settings.DarkModeOpacity == 0);
         });
+        test("Standardpalette ist farbneutral (Grau statt Violett), Weiß im hellen Modus", () =>
+        {
+            foreach (bool dark in new[] { false, true })
+            {
+                var p = ThemePalette.Create(new BubbleSettings(), dark);
+                foreach (string hex in new[] { p.Surface, p.ControlFill, p.HoverFill, p.MaterialBasis })
+                { assert(ColorValue.TryParse(hex, out var c)); assert(Math.Max(c.R, Math.Max(c.G, c.B)) - Math.Min(c.R, Math.Min(c.G, c.B)) <= 4); }
+            }
+            assert(ThemePalette.Create(new BubbleSettings(), false).Surface == "#FAFAFA");
+        });
         test("Alte Konfiguration behält Modusfarben; ungültige Overrides fallen auf den Standard zurück", () =>
         {
             var state = new BubbleState(); StateStore.Validate(state);
-            assert(state.Settings.LightModeColor is null && state.Settings.DarkModeColor is null && ThemePalette.Create(state.Settings, false).ControlFill == "#70FFFFFF" && ThemePalette.Create(state.Settings, true).MaterialBasis == "#1E1B2B");
+            assert(state.Settings.LightModeColor is null && state.Settings.DarkModeColor is null && ThemePalette.Create(state.Settings, false).ControlFill == "#FFFFFF" && ThemePalette.Create(state.Settings, true).MaterialBasis == "#1B1B1E");
             state.Settings.LightModeColor = "12a3f0"; state.Settings.DarkModeColor = "invalid"; StateStore.Validate(state);
             assert(state.Settings.LightModeColor == "#12A3F0" && state.Settings.DarkModeColor is null);
         });

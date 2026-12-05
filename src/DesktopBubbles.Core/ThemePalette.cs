@@ -3,7 +3,7 @@ namespace DesktopBubbles.Core;
 /// <summary>Separate mode colors; null retains the original palette for existing configurations.</summary>
 public sealed record ThemePalette(string Surface, string ControlFill, string HoverFill, string Line, string Ink, string Muted, string MaterialBasis)
 {
-    public static string Color(BubbleSettings settings, bool dark) => (dark ? settings.DarkModeColor : settings.LightModeColor) ?? (dark ? "#252234" : "#EBE9F4");
+    public static string Color(BubbleSettings settings, bool dark) => (dark ? settings.DarkModeColor : settings.LightModeColor) ?? (dark ? "#202023" : "#FAFAFA");
 
     public static ThemePalette Create(BubbleSettings settings, bool dark, string? draft = null, double? opacityDraft = null)
     {
@@ -18,8 +18,9 @@ public sealed record ThemePalette(string Surface, string ControlFill, string Hov
         ThemePalette Finish(ThemePalette palette) => palette with { Surface = Alpha(palette.Surface), ControlFill = Alpha(palette.ControlFill), HoverFill = Alpha(palette.HoverFill), Line = Alpha(palette.Line) };
         string? custom = draft ?? (dark ? settings.DarkModeColor : settings.LightModeColor);
         if (!ColorValue.TryParse(custom, out var basis))
-            return Finish(dark ? new("#252234", "#383348", "#514961", "#75678391", "#F3F1FF", "#BDB9D2", "#1E1B2B")
-                : new("#EBE9F4", "#70FFFFFF", "#62BDB4FA", "#70A29ABD", "#201D3B", "#66637E", "#EBE9F4"));
+            // Neutral greys without a hue: the accent color carries the color, the surfaces stay calm.
+            return Finish(dark ? new("#202023", "#2C2C30", "#3B3B3F", "#75707078", "#F3F3F5", "#ABABB3", "#1B1B1E")
+                : new("#FAFAFA", "#FFFFFF", "#ECECEF", "#2E000000", "#1B1B1F", "#5F5F67", "#FAFAFA"));
         // Choose the higher-contrast text for the actual color, even when a mode uses an unusual hue.
         double luminance = Luminance(basis);
         bool lightInk = (1.05 / (luminance + .05)) >= ((luminance + .05) / .05);

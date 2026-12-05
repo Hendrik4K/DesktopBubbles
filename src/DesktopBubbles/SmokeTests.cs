@@ -205,12 +205,22 @@ internal static class SmokeTests
         var theme = Descendants(settings).OfType<System.Windows.Controls.ComboBox>().Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Farbmodus der Anwendung");
         theme.SelectedIndex = 1; await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         Check("Farbmodus neben App-Farbe schaltet die Anwendung dunkel", app.State.Settings.Theme == "Dark" && Ui.Dark);
+        {
+            static string Stops(Brush brush) => brush is LinearGradientBrush g ? string.Join(",", g.GradientStops.Select(s => s.Color.ToString())) : brush.ToString();
+            string accentBefore = app.State.Settings.AppColor, glassBefore = Stops(Ui.AppGlass(app.State.Settings));
+            app.State.Settings.AppColor = "#FF730F"; string glassOrange = Stops(Ui.AppGlass(app.State.Settings)); app.State.Settings.AppColor = accentBefore;
+            Check("Akzentfarbe färbt den App-Hintergrund nicht ein", glassBefore == glassOrange);
+            settings.OpenPickerForTest(); settings.Picker!.HexInput.Text = "#FF730F"; await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check("Akzentfarbe zeigt ihren Entwurf live an Reglern, ohne zu speichern", Ui.Resource("Accent").Color == Ui.Brush("#FF730F").Color && app.State.Settings.AppColor == accentBefore && Stops(Ui.AppGlass(app.State.Settings)) == glassBefore);
+            settings.CancelColorEdit(); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Check("Abbrechen stellt die Akzentfarbe wieder her", Ui.Resource("Accent").Color == Ui.Brush(accentBefore).Color);
+        }
         string modeAppColor = app.State.Settings.AppColor;
         settings.ModeColorButton!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         settings.Picker!.HexInput.Text = "#102A43"; app.Flush();
         Check("Modusfarbe zeigt einen Entwurf ohne gespeicherte Änderung", settings.Picker is not null && app.State.Settings.DarkModeColor is null && StateStore.Read(app.Store.Path).Settings.DarkModeColor is null && Ui.Resource("Surface").Color == Ui.Brush("#102A43").Color);
         SaveImage(settings, Path.Combine(app.DataDirectory, "mode-color-draft.png")); settings.CancelColorEdit();
-        Check("Abbrechen stellt die dunkle Standardpalette wieder her", Ui.Resource("Surface").Color == Ui.Brush("#252234").Color && app.State.Settings.DarkModeColor is null);
+        Check("Abbrechen stellt die dunkle Standardpalette wieder her", Ui.Resource("Surface").Color == Ui.Brush("#202023").Color && app.State.Settings.DarkModeColor is null);
         settings.ModeColorButton!.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
         settings.Picker!.HexInput.Text = "invalid";
         var modeApply = Descendants(settings).OfType<System.Windows.Controls.Button>().Single(b => b.Content is string text && text == "Anwenden");
@@ -218,7 +228,7 @@ internal static class SmokeTests
         settings.Picker.HexInput.Text = "#FFF0D0";
         Check("Modus-Vorschau aktualisiert Editorfläche und Text gemeinsam", ((System.Windows.Media.SolidColorBrush)((System.Windows.Controls.Border)settings.Picker.Content).Background).Color == Ui.Resource("ControlFill").Color && Ui.Resource("Ink").Color == System.Windows.Media.Colors.Black);
         settings.Picker.HexInput.Text = "#16324F"; modeApply.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); app.Flush();
-        Check("Dunkle Modusfarbe färbt Steuerelemente und bleibt von App-Farbe und Hell getrennt", app.State.Settings.DarkModeColor == "#16324F" && app.State.Settings.LightModeColor is null && app.State.Settings.AppColor == modeAppColor && Ui.Resource("ControlFill").Color != Ui.Brush("#383348").Color && StateStore.Read(app.Store.Path).Settings.DarkModeColor == "#16324F");
+        Check("Dunkle Modusfarbe färbt Steuerelemente und bleibt von App-Farbe und Hell getrennt", app.State.Settings.DarkModeColor == "#16324F" && app.State.Settings.LightModeColor is null && app.State.Settings.AppColor == modeAppColor && Ui.Resource("ControlFill").Color != Ui.Brush("#2C2C30").Color && StateStore.Read(app.Store.Path).Settings.DarkModeColor == "#16324F");
         SaveImage(settings, Path.Combine(app.DataDirectory, "mode-color-dark.png"));
         theme = Descendants(settings).OfType<System.Windows.Controls.ComboBox>().Single(b => System.Windows.Automation.AutomationProperties.GetName(b) == "Farbmodus der Anwendung");
         theme.SelectedIndex = 0; await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
@@ -405,11 +415,11 @@ internal static class SmokeTests
         app.CloseFlyout(); GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         await SettleWindows();
         using var frostProcess = Process.GetCurrentProcess(); frostProcess.Refresh(); int frostHandles = frostProcess.HandleCount;
-        int frostWindows = System.Windows.Application.Current.Windows.Count;
+        int frostWindows = OnScreen();
         for (int i = 0; i < 12; i++) { app.Open(app.Bubbles[0]); await Dispatcher.Yield(DispatcherPriority.ApplicationIdle); app.CloseFlyout(); }
         // Folding folders finish their close animation first; count only after every window has gone.
         await SettleWindows();
-        Check("Zurückfaltende Ordner und ihre Übergangsfenster schließen vollständig", System.Windows.Application.Current.Windows.Count == frostWindows);
+        Check("Zurückfaltende Ordner und ihre Übergangsfenster schließen vollständig", OnScreen() == frostWindows);
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); frostProcess.Refresh();
         Check("Wiederholtes Öffnen und Schließen von Milchglas bindet keine stetig wachsenden Handles", frostProcess.HandleCount - frostHandles < 25);
         app.Open(app.Bubbles[0]); await Task.Delay(150); await SettleMotion();
@@ -548,6 +558,8 @@ internal static class SmokeTests
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect(); process.Refresh();
         long memoryAfter = GC.GetTotalMemory(true); int after = process.HandleCount;
         Check("60 Öffnen/Schließen-Zyklen", !app.HasFlyout);
+        var overlays = System.Windows.Application.Current.Windows.Cast<Window>().Where(w => w.GetType().Name == "GlassOverlay").ToArray();
+        Check("Bewegungsfenster werden wiederverwendet und warten unsichtbar", overlays.Length is >= 1 and <= 2 && overlays.All(w => !w.IsVisible) && !FolderMotion.Active, $"bereit={overlays.Length}");
         Check("Keine unbeschränkt steigenden Handles im Kurztest", after - before < 35, $"vorher={before}, nachher={after}");
         Check("Managed-Speicher nach Zyklen", memoryAfter - memoryBefore < 6 * 1024 * 1024, $"Delta={memoryAfter - memoryBefore} Bytes");
         // Resolve a genuine .lnk without rewriting or following it in the configuration.
@@ -747,17 +759,21 @@ internal static class SmokeTests
         for (int i = 0; i < 80; i++)
         {
             var windows = System.Windows.Application.Current.Windows.Cast<Window>();
-            if (!windows.Any(w => w is FlyoutWindow { Animating: true } or FlyoutWindow { Prepared: false, IsVisible: true } || w.GetType().Name == "GlassOverlay")) return;
+            if (!windows.Any(w => w is FlyoutWindow { Animating: true } or FlyoutWindow { Prepared: false, IsVisible: true } || IsOverlay(w))) return;
             await Task.Delay(50);
         }
     }
     // Waits until no folder and no motion overlay is open any more (close animations included).
+    // The hidden overlay kept ready for the next motion is not a window on screen.
+    private static bool IsOverlay(Window w) => w.GetType().Name == "GlassOverlay" && w.IsVisible;
+    private static int OnScreen() => System.Windows.Application.Current.Windows.Cast<Window>().Count(w => w.GetType().Name != "GlassOverlay" || w.IsVisible);
+
     private static async Task SettleWindows()
     {
         for (int i = 0; i < 80; i++)
         {
             var windows = System.Windows.Application.Current.Windows.Cast<Window>();
-            if (!windows.Any(w => w is FlyoutWindow || w.GetType().Name == "GlassOverlay")) return;
+            if (!windows.Any(w => w is FlyoutWindow || IsOverlay(w))) return;
             await Task.Delay(50);
         }
     }

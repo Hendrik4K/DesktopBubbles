@@ -1,5 +1,10 @@
 # Änderungen
 
+## Unveröffentlicht
+
+- Ruhigerer App-Hintergrund: Das Einstellungsfenster und das Tray-Menü bleiben jetzt neutral grau (dunkel) bzw. weiß (hell). Die bisherige App-Farbe heißt **Akzentfarbe** und färbt nur noch Regler, Auswahl und Markierungen, statt sich in den Hintergrund zu mischen (Orange wurde dort zu Braun, Grau wirkte schmutzig). Wer den Hintergrund leicht einfärben will, nimmt dafür die Modusfarbe neben Hell/Dunkel.
+- Ordner reagieren schneller: Die Öffnungsbewegung startet etwa 50 ms früher (Klick bis erstes Bewegungsbild ≈ 175 → 125 ms), weil ihr durchsichtiges Bewegungsfenster nicht mehr bei jedem Klick neu angelegt, sondern wiederverwendet wird.
+
 ## 26.12.04 · 04.12.2026
 
 - Flüssiger: Milchglas-Ordner öffnen deutlich schneller (Weichzeichner etwa 94 → 10 ms), Liquid Glass rechnet jedes Bewegungsbild rund 30 % schneller und braucht weniger Speicher. Ordner-Symbole laden gleichzeitig statt nacheinander. Das Aussehen bleibt gleich.

@@ -1,0 +1,994 @@
+{
+  "OS": "Microsoft Windows NT 10.0.26300.0",
+  "Date": "2026-12-05T06:11:21.2125359+01:00",
+  "AppearanceOnly": false,
+  "Checks": [
+    {
+      "Name": "Zwei Desktop-Gruppen erzeugt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Originalicon geladen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gelöschtes Ziel erkannt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bubble finden: sichtbar nach tatsächlichem Desktop-Anzeigen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bubble finden: Klickfläche in der Bildschirmmitte",
+      "Passed": true,
+      "Note": "Bubble=0x2FA0E2C, Treffer=0x2FA0E2C"
+    },
+    {
+      "Name": "Eigenständiges Fenster statt unsichtbarem Explorer-Kind",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bubble ohne Topmost-Stil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Desktop-Zuordnung nach Desktop-Anzeigen erhalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Normales Verwaltungsfenster überdeckt die Desktop-Bubble",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bubble nach Schließen des überdeckenden Fensters erreichbar",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gruppen ohne Taskbar/Alt-Tab-Stil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gruppen ohne Aktivierung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gruppen ohne Taskbar/Alt-Tab-Stil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gruppen ohne Aktivierung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Physische Positionierung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Tracking startet beim Öffnen nicht automatisch",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Tracking starten sammelt echte Prozessintervalle",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Tracking stoppen hält Werte fest und beendet Timer",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Erneuter Tracking-Start beginnt eine neue Messung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ausgeklappte Messleiste zeigt Start/Stopp vollständig links vom Tacho",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbknopf vorhanden",
+      "Passed": true,
+      "Note": "Bereich=Bubbles, Fenster=1, gleich=True, sichtbar=True, Picker=False"
+    },
+    {
+      "Name": "Farbwähler bekommt Platz durch ein höheres Fenster",
+      "Passed": true,
+      "Note": "vorher=560, jetzt=588"
+    },
+    {
+      "Name": "Farbwähler: Fenster wächst, bis er ganz sichtbar ist, und die ganze Pille wird grün",
+      "Passed": true,
+      "Note": "Rest=0, Pille=#FF087F4B"
+    },
+    {
+      "Name": "Farbauswahl sitzt im Verwaltungsfenster und verdeckt die anderen Regler",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbwähler: HEX-Feld trägt die Farbe, rechts Pipette und X statt Abbrechen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbkreis und HEX-Eingabe bleiben innerhalb der Ansicht",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ungültige HEX-Eingabe deaktiviert Übernahme und erhält den Entwurf",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbkreis unterstützt Weiß",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Sättigungsregler und Farbkreis bleiben synchron",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Helligkeit erlaubt Schwarz",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Eine Farb-Vorschau verändert weder Modell noch gespeicherte Farbe",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Eine freie Farbe gilt gemeinsam für Miniatur und Ordner",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Nach dem Farbwähler gleitet das Fenster auf Größe und Platz von vorher zurück",
+      "Passed": true,
+      "Note": "vorher=PixelRect { X = 1028, Y = 536, Width = 660, Height = 560, Right = 1688, Bottom = 1096 }, nachher=PixelRect { X = 1028, Y = 536, Width = 660, Height = 560, Right = 1688, Bottom = 1096 }"
+    },
+    {
+      "Name": "Anwenden bringt das normale Layout ohne Regleränderung zurück",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Esc verwirft nur den Farbentwurf und lässt die Verwaltung geöffnet",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "X im Farbwähler verwirft den Entwurf wie Abbrechen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Verwaltung verwendet feste dezente Ecken statt eigenem Rundungsregler",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zahnrad ist eine Form mit Luft und wird nirgends abgeschnitten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zahnrad zeigt App-Darstellung und allgemeine Checkboxen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Modusfarbe sitzt als runder Kreis links neben dem Farbmodus",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbmodus-Menü wächst verbunden aus der Pille (unten eckig, bündig, gleich breit)",
+      "Passed": true,
+      "Note": "Abstand=-1,0, x=0,0"
+    },
+    {
+      "Name": "Farbmodus-Pille ist nach dem Einfahren wieder rund",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbmodus steht weiter rechts (etwa ab der Seitenmitte)",
+      "Passed": true,
+      "Note": "x=204"
+    },
+    {
+      "Name": "Einstellungen: erst App-Farbe und Farbmodus, dann Allgemein (Windows-Start oben, Bubble-Farben zuletzt), dann Transparenz",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Sprachschalter zeigt im deutschen UI die Zielsprache English",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Sprachschalter stellt die Verwaltung auf Englisch um und merkt es sich",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Im englischen UI zeigt der Schalter Deutsch",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Sprachschalter stellt alles wieder auf Deutsch",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Einsammeln neu angelegter Verknüpfungen ist standardmäßig an",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "„Bubble automatisch schließen“ steht direkt über der Farbkopplung, Sekunden rechts daneben, standardmäßig aus",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "„Farben zurücksetzen“ ist genau so breit wie der Sekunden-Regler darüber",
+      "Passed": true,
+      "Note": "Regler=130, Knopf=130"
+    },
+    {
+      "Name": "Transparenz in den Einstellungen: durchgehende Linie, Prozent zunächst unsichtbar",
+      "Passed": true,
+      "Note": "Regler=428"
+    },
+    {
+      "Name": "Beim Verschieben erscheint die Prozentzahl rechts neben „Transparenz“, ohne dass sich etwas verschiebt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Nach dem Loslassen blendet die Prozentzahl wieder aus",
+      "Passed": true,
+      "Note": "Deckkraft=0,00"
+    },
+    {
+      "Name": "Einstellungen verbergen die Ansichtsreiter",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zurück führt zur Miniatur mit beiden Ansichtsreitern",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Erneuter Zahnrad-Klick verlässt die Einstellungen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbmodus neben App-Farbe schaltet die Anwendung dunkel",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Modusfarbe zeigt einen Entwurf ohne gespeicherte Änderung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Abbrechen stellt die dunkle Standardpalette wieder her",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ungültige Modusfarbe verhindert Anwenden",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Modus-Vorschau aktualisiert Editorfläche und Text gemeinsam",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Dunkle Modusfarbe färbt Steuerelemente und bleibt von App-Farbe und Hell getrennt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Helle Modusfarbe wird separat übernommen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Windows-Standard verwendet das aktive Farbprofil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Deckkraft-Vorschau verändert Hintergrund-Alpha ohne Speichern oder Abdunkeln",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Deckkraft-Abbrechen stellt die bisherige Palette wieder her",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Deckkraft-Anwenden speichert ausschließlich das aktive Modusprofil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zahnrad-Transparenz verändert nur die Anwendung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Einstellungen ohne Ordner-Vorschau oder Rundungsregler",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Trennstrich hängt im Fenster und endet auf Höhe der Unterkante von Neu",
+      "Passed": true,
+      "Note": "Strich=741, Neu=741"
+    },
+    {
+      "Name": "Scrollbar läuft auf dem Trennstrich bis zu den Werkzeugen",
+      "Passed": true,
+      "Note": "Griffende=452, Sichtbereich=452"
+    },
+    {
+      "Name": "Einstellungen stehen unten rechts neben Tracking",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Farbkopplung übernimmt die ausgewählte Bubble für alle und hält die App separat",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gekoppelte Farbauswahl erreicht auch andere Bubbles",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ohne Kopplung bleibt eine neue Farbe auf die gewählte Bubble begrenzt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Miniatur enthält genau eine Glaswahl zwischen Farbe und Vorschau",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Glas-Menü fährt weich auf und zeigt danach alle Einträge",
+      "Passed": true,
+      "Note": "Höhe=113"
+    },
+    {
+      "Name": "Glas-Menü fährt weich wieder ein und schließt danach",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Glas-Feld bleibt unten eckig, bis das Menü ganz eingefahren ist, und rundet dann",
+      "Passed": true,
+      "Note": "offen=True, beim Einfahren=True, danach=12"
+    },
+    {
+      "Name": "Gemeinsame Rundung skaliert Miniatur und Ordner proportional",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bild der alten Seite liegt pixelgenau auf der Seite (kein Versatz, keine Streckung)",
+      "Passed": true,
+      "Note": "Seite=0,0 (5279 px), Fläche=0,0 (12212 px)"
+    },
+    {
+      "Name": "Miniatur zu Ordner zeigt zuerst das Bild der alten Seite, das dann ausblendet",
+      "Passed": true,
+      "Note": "Bild=0,94, Größe=428;596"
+    },
+    {
+      "Name": "Miniatur zu Ordner blendet erst aus und dann die neue Seite ein",
+      "Passed": true,
+      "Note": "mitten=0,00, danach=1,00"
+    },
+    {
+      "Name": "Ordnertransparenz gilt gemeinsam und unabhängig von App und Miniatur",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Größenregler verändert die Vorschau direkt im Maßstab 1 zu 3",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "1:1 erweitert das Fenster nach rechts und unten, bis der Ordner ganz zu sehen ist",
+      "Passed": true,
+      "Note": "vorher=PixelRect { X = 1028, Y = 536, Width = 660, Height = 760, Right = 1688, Bottom = 1296 }, 1:1=PixelRect { X = 1028, Y = 536, Width = 674, Height = 760, Right = 1702, Bottom = 1296 }, Rest=0x0"
+    },
+    {
+      "Name": "Originalvorschau hat echte Ordnermaße ohne Verkleinerung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Originalvorschau lässt sich bis zu den verdeckten Rändern scrollen",
+      "Passed": true,
+      "Note": "scrollbar 0x0"
+    },
+    {
+      "Name": "Vorschau lässt sich ohne Änderung der echten Ordnergröße zurück auf 1 zu 3 schalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zurück auf 1:3 gleitet das Fenster genau an Platz und Größe von vorher",
+      "Passed": true,
+      "Note": "vorher=PixelRect { X = 1028, Y = 536, Width = 660, Height = 760, Right = 1688, Bottom = 1296 }, zurück=PixelRect { X = 1028, Y = 536, Width = 660, Height = 760, Right = 1688, Bottom = 1296 }"
+    },
+    {
+      "Name": "Von 1:1 direkt zur Miniatur gleitet das Fenster ebenfalls zurück",
+      "Passed": true,
+      "Note": "vorher=PixelRect { X = 1028, Y = 536, Width = 660, Height = 760, Right = 1688, Bottom = 1296 }, danach=PixelRect { X = 1028, Y = 536, Width = 660, Height = 760, Right = 1688, Bottom = 1296 }"
+    },
+    {
+      "Name": "Passt 1:3 schon, bleibt das Fenster beim Wechsel in den Ordner-Tab gleich",
+      "Passed": true,
+      "Note": "vorher=760, jetzt=760"
+    },
+    {
+      "Name": "Passt 1:3 nicht, wächst das Fenster im Ordner-Tab genau so weit nach unten",
+      "Passed": true,
+      "Note": "Rest=0, Höhe=554"
+    },
+    {
+      "Name": "Live-Vorschau entspricht der echten Rasterhöhe und -breite",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Window-Größe skaliert das echte Raster und seine Icons",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Größe und Transparenz gelten auch für den anderen Ordner",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Window rundet auch die äußere Windows-Fläche",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ordner verwendet eine transparente Alpha-Fläche ohne DWM-Hintergrundrechteck",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ordner-Außenecke ist tatsächlich transparent gerendert",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Klar und Matt unterscheiden sich sichtbar im gerenderten Material",
+      "Passed": true,
+      "Note": "Klar-Alpha=77, Matt-Alpha=160"
+    },
+    {
+      "Name": "Milchglas sitzt links neben dem Maßstab mit gleicher Höhe und neutralem Hintergrund",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas blendet die gesamte Transparenzzeile aus und zeigt den aktiven grünen Knopf",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas-Auswahl wird ohne Änderung der normalen Transparenz gespeichert",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ausschalten stellt die ursprüngliche Ordnertransparenz im Regler wieder her",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Erneutes Einschalten entfernt den Regler bei weiterhin nutzbarer Größensteuerung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas übernimmt weder Miniaturfarbe noch gemeinsamen Klar-Matt-Stil",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Explorer liefert den Desktop ohne eigene Fenster für die Glasprobe",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Desktop-Füllung deckt sich pixelgenau mit dem Bildschirm",
+      "Passed": true,
+      "Note": "übersprungen: Miniatur nicht frei sichtbar oder keine Probe"
+    },
+    {
+      "Name": "Ordner öffnen sperrt die Miniatur nie für Bildschirmaufnahmen (kein Aufblinken in OBS)",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas verwendet eine einzige Alpha-Fläche ohne rechteckigen DWM-Glaslayer",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas übernimmt den tatsächlichen Hintergrund bei erlaubter Windows-Transparenz",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas weichzeichnet den Hintergrund ohne ihn durch eine einfarbige Fläche zu ersetzen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas beschneidet alle vier nativen Ecken und die tatsächlichen Glaspixel",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas übernimmt starke Rundung einschließlich unsichtbarer Hintergrundpixel",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Verlorene native Kontur wird bei unveränderten Maßen wiederhergestellt",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Null Rundung ist auch bei Milchglas wirklich rechteckig",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglaskontur bleibt auch nach nativer Größenänderung vollständig transparent gerundet",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas erfasst den Hintergrund einmal pro Öffnen und nicht bei Regleränderungen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Alter vollständig transparenter Milchglaswert kann den neuen Effekt nicht unsichtbar machen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Zurückfaltende Ordner und ihre Übergangsfenster schließen vollständig",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Wiederholtes Öffnen und Schließen von Milchglas bindet keine stetig wachsenden Handles",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Milchglas aus stellt den bisherigen transparenten Ordnermodus vollständig wieder her",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "100 Prozent Transparenz entfernt Ordnerfläche und Rahmen bei sichtbaren Icons",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Verwaltung öffnet sich dort, wo sie geschlossen wurde",
+      "Passed": true,
+      "Note": "geschlossen=1068,560, geöffnet=1068,560"
+    },
+    {
+      "Name": "Miniatur bietet gemeinsamen Rundungsregler",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Miniaturtransparenz gilt für alle und lässt den Ordnerwert unverändert",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Miniaturtransparenz bis 100 Prozent ohne Änderung am Ordner",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Miniatur-Fläche wird bei 100 Prozent tatsächlich transparent",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Miniatur-Größenregler skaliert alle Desktop-Bubbles und ihre Rundung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Verwaltung geschlossen, Desktop-Bubbles bleiben sichtbar",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Flyout öffnet",
+      "Passed": true,
+      "Note": "Ordner=True, geklickt=True, aktuell=True, sichtbar=True, aktiv=True, Vordergrund=claude"
+    },
+    {
+      "Name": "Klick während des Öffnens lässt die Animation ungestört zu Ende laufen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Geöffnetes Raster enthält keinerlei sichtbaren Text",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Kacheln behalten zugängliche App-Namen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Mini-Bubble während geöffnetem Raster ausgeblendet",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Raster mittig über Bubble und im Arbeitsbereich",
+      "Passed": true,
+      "Note": "Anchor=PixelRect { X = 1228, Y = 636, Width = 104, Height = 116, Right = 1332, Bottom = 752 }; Popup=PixelRect { X = 1082, Y = 555, Width = 396, Height = 278, Right = 1478, Bottom = 833 }; erwartet=(1082, 555); Work=PixelRect { X = 0, Y = 0, Width = 2560, Height = 1388, Right = 2560, Bottom = 1388 }"
+    },
+    {
+      "Name": "Flyout ohne Taskbar",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gedrückthalten startet zunächst nur den 500-ms-Timer",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Kurzer Klick aktiviert keinen Sortiermodus und bleibt startfähig",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Langes Halten aktiviert Sortieren und unterdrückt App-Start",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Sortiermodus animiert nur Symbole und beachtet Windows-Bewegungseinstellungen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Im Sortiermodus greift der nächste Druck sofort ein Symbol",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ablegen tauscht nur die beiden Plätze und aktualisiert die gespeicherte Reihenfolge",
+      "Passed": true,
+      "Note": "Ist: Microsoft Learn, Explorer, Windows, Editor; erwartet: Microsoft Learn, Explorer, Windows, Editor"
+    },
+    {
+      "Name": "Nach Platztausch bleibt Sortieren aktiv und die Anzahl gleich",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Loslassen außerhalb des Ordners bricht den Griff ohne Platztausch ab",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Esc beendet zuerst das Sortieren und stoppt die Wackelanimationen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Fliegende Symbole starten und landen exakt auf den Symbolen der Miniatur",
+      "Passed": true,
+      "Note": "Abweichung=0,00 px bei 4 Symbolen"
+    },
+    {
+      "Name": "Mini-Bubble nach Schließen wieder sichtbar",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Klick auf eine leere Stelle im Ordner faltet ihn zu",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Fokuswechsel schließt Flyout",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Automatisches Schließen zählt ohne Maus auf dem Ordner",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Ordner schließt sich nach der eingestellten Zeit ohne Maus selbst",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "60 Öffnen/Schließen-Zyklen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Keine unbeschränkt steigenden Handles im Kurztest",
+      "Passed": true,
+      "Note": "vorher=997, nachher=950"
+    },
+    {
+      "Name": "Managed-Speicher nach Zyklen",
+      "Passed": true,
+      "Note": "Delta=125392 Bytes"
+    },
+    {
+      "Name": ".lnk-Ziel aufgelöst",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Originalverknüpfung erhalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "App-Name trotz leerem Verknüpfungsnamen ermittelt",
+      "Passed": true,
+      "Note": "Editor"
+    },
+    {
+      "Name": "Unbenannte Originalverknüpfung erhalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": ".lnk startet Ziel mit Originalargumenten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Start verändert .lnk nicht",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Herausziehen verwendet echte unabhängige .lnk-Kopie",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Windows-FileDrop enthält ausschließlich die Exportkopie",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Natives CF_HDROP rendert die Exportkopie ohne Objekt-Deserialisierung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Interner Drag-Token wird als native Bytes übertragen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Drag-Abbruch bestätigt keine Entfernung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Exportbestätigung prüft tatsächliche Desktop-Datei",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Veränderte Zieldatei bestätigt keinen Export",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Programm wird als .lnk exportiert, nicht als EXE verschoben",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Desktop-Rückgabe erzeugt eine funktionsfähige Programmverknüpfung",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Wiederholte Rückgabe verwendet dieselbe geprüfte Kopie",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Desktop-Rückgabe überschreibt keine gleichnamige Datei",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Aus Gruppe entfernen schreibt URL vor dem Entfernen auf den Desktop",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Fehlgeschlagene Desktop-Rückgabe erhält den Gruppeneintrag",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Symbolmenü bietet Starten, Zurück zum Desktop und Aus Gruppe löschen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Defekter Eintrag lässt sich über das echte Symbolmenü dauerhaft löschen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Echte schreibgeschützte Konfiguration wird ins Benutzerprofil umgeleitet",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Löschen nach Speicherumleitung bleibt nach Neustart gespeichert",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Neustart kopiert den entfernten Eintrag nicht aus der geschützten Quelle zurück",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Native Copy-Prüfung erhält Ziel, Argumente und Arbeitsverzeichnis",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Native Übernahme entfernt genau das gesicherte Desktop-Original",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gespeicherte .lnk behält alle Bytes",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Übernommene .lnk startet nach Entfernen des Originals",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Native Wiederherstellung erhält Originalbytes",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Gesperrtes Desktop-Original bleibt bei nativer Übernahme erhalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Native Löschung lehnt geänderten Hash ab",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": ".url wird geprüft und übernommen, ohne sie zu öffnen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Link außerhalb des persönlichen Desktops wird unabhängig kopiert",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bundle enthält nutzbare .lnk/.url ohne Desktop-Eigentum",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Bubble-Name ausblendbar, interner Name bleibt erhalten",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Installierte Apps gelesen",
+      "Passed": true,
+      "Note": "227 Apps"
+    },
+    {
+      "Name": "Store-Icon abgerufen",
+      "Passed": true,
+      "Note": null
+    },
+    {
+      "Name": "Persistenz nach UI-Änderungen",
+      "Passed": true,
+      "Note": null
+    }
+  ],
+  "Integration": "Desktop-Modus · eigenes Bubble-Fenster",
+  "EmbeddedGroups": 2,
+  "OpenMedianMs": 236.7462,
+  "OpenMaxMs": 462.1376,
+  "HandlesBeforeCycles": 997,
+  "HandlesAfterCycles": 950,
+  "ManagedDeltaBytes": 125392,
+  "ResourceReport": "artifacts\\windows-test-20261205-060958\\diagnostics-20261205-061121-205.json",
+  "NotTested": [
+    "Echter Explorer-Neustart",
+    "Win+D mit Benutzerinteraktion",
+    "Mehrere Monitore und gemischte DPI",
+    "Gaming / GPU / Frametimes",
+    "Beliebige Drittanbieter-Programme / UAC / Store-App-Start",
+    "Drag & Drop mit physischer Maus",
+    "Anmeldung / Autostart"
+  ]
+}
