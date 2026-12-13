@@ -16,7 +16,7 @@ Ab dem nächsten Release ist die Version das Release-Datum in der Form Jahr.Mona
 6. `gh release create v26.12.01 <Setup> <portable ZIP> <Source-ZIP> <je .sha256> --target <volle Commit-SHA> --latest --title "DesktopBubbles 26.12.01"`. Release-Text zweisprachig (**Deutsch:** … / **English:** …) mit einer Installer-Zeile: pro Benutzer, keine Adminrechte, nicht signiert, SmartScreen fragt eventuell einmal. Zusätzlich Setup und portable ZIP als Kopie mit festem Namen hochladen (`DesktopBubbles-Setup.exe`, `DesktopBubbles-win-x64.zip`): Die Download-Knöpfe im README verlinken auf `releases/latest/download/<fester Name>`.
 7. Hochgeladene Dateien wieder herunterladen und die SHA-256 vergleichen.
 8. Das vorherige Release mit `gh release delete <alter-tag> --cleanup-tag --yes` löschen; auf GitHub bleibt nur das neueste.
-9. Archiv in `D:\Desktop\Eigene Coding Projekte` durch „DesktopBubbles 26.12.01.zip“ ersetzen (Quellcode und aktueller Installer, keine Build-Ausgaben, keine Testdaten); die alte ZIP in den Papierkorb.
+9. Archiv in `D:\Dokumente\Fertige Coding Projekte` durch „DesktopBubbles 26.12.01.zip“ ersetzen (Quellcode und aktueller Installer, keine Build-Ausgaben, keine Testdaten); die alte ZIP in den Papierkorb.
 
 ## Paket und Prüfung
 
