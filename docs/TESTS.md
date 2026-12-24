@@ -1,0 +1,140 @@
+# Prüfstand
+
+Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05.3 (C#, .NET 8, WPF). Stand: 24.12.2026.
+
+**Zeichen**
+
+| Zeichen | Bedeutung |
+|---|---|
+| ✔ | gebaut und geprüft |
+| ○ | gebaut, aber nicht (oder nicht unter echten Bedingungen) geprüft |
+| △ | gebaut, verhält sich etwas anders als das Original |
+| ✗ | fehlt |
+
+**Belege:** S = Selbsttest der laufenden App (245 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
+Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kamen nicht zum Einsatz.
+
+## 1. Bubbles auf dem Desktop
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Miniatur mit 3×3-Symbolen, Name darunter, Name aus- und einblendbar | ✔ | S, B |
+| Eigenes Fenster, gehört dem Desktop, nicht in Taskleiste oder Alt+Tab, nimmt keinen Fokus | ✔ | S |
+| Öffnen per Klick, Mini-Bubble solange ausgeblendet | ✔ | S |
+| Miniatur ziehen, Platz wird gemerkt und wieder eingenommen | ✔ | S; mit echter Maus ○ |
+| Glas bricht beim Ziehen laufend den Hintergrund | ○ | nur als Code |
+| Bubble-Menü: Umbenennen, Name anzeigen, Auf dem Desktop finden, Hinzufügen ▸, Entfernen, Einstellungen | ✔ | S (Menü samt Untermenü) |
+| „Auf dem Desktop finden“ mit Minimieren aller Fenster | ○ | hätte beim Test offene Fenster minimiert, deshalb ausgelassen |
+| Wiederherstellen nach Bildschirmwechsel | ✔ | S (ausgelöst, kein echter Wechsel) |
+| Wiederherstellen nach Explorer-Neustart | ○ | P: Meldung simuliert; Explorer selbst nicht neu gestartet |
+| Zurückkommen, wenn ein anderes Programm die Bubbles minimiert | ✔ | S; P am echten Desktop; im Original nicht vorhanden △ |
+| Win+D, virtuelle Desktops | ○ | |
+| Mehrere Monitore mit verschiedener Skalierung | ○ | nur mit 100 % geprüft |
+
+## 2. Geöffneter Ordner
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Federbewegung aus der Miniatur, fliegende Symbole, Umkehr mitten in der Bewegung | ✔ | S; gleiche Federwerte wie im Original |
+| Mittig über der Bubble, immer im Arbeitsbereich | ✔ | S |
+| Schließen: Esc, Klick daneben, leere Stelle, Fokuswechsel | ✔ | S |
+| Automatisch schließen nach 1–120 s ohne Maus | ✔ | S |
+| Halten (500 ms) → Sortieren mit Wackeln, zwei Plätze tauschen, Esc beendet zuerst das Sortieren | ✔ | S |
+| Tab, Pfeiltasten, Leertaste | ✔ | S |
+| Umschalt+Tab, Enter | ✔ | S |
+| Symbolmenü: Starten, Zurück zum Desktop, Aus Gruppe löschen | ✔ | S |
+| Größe, Rundung, Transparenz bis 100 % | ✔ | S, B |
+| Scrollen bei vielen Einträgen, zwei Spalten neben der Scrollleiste wie im Original | ✔ | S mit 93 Einträgen; Spaltenzahl aus dem Quelltext abgeleitet |
+
+## 3. Aussehen
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Klar und Matt | ✔ | S, B |
+| Liquid Glass mit Stärke, bricht den echten Hintergrund | ✔ | S; Bildvergleich nur auf schwarzem Hintergrundbild möglich |
+| Milchglas | ✔ | S |
+| Farbe je Bubble oder für alle, Farbkreis, Sättigung, Helligkeit, Deckkraft, HEX | ✔ | S, B |
+| Pipette | ○ | Knopf geprüft, Farbaufnahme vom Bildschirm nicht |
+| Akzentfarbe, Hell, Dunkel, wie Windows, eigene Farbe und Deckkraft je Modus | ✔ | S, B |
+| Umschalten, wenn Windows zwischen Hell und Dunkel wechselt | ○ | Windows-Einstellung nicht angefasst |
+
+## 4. Einträge
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| `.lnk`, `.url`, Programme, Dateien, Ordner, Webadressen, Store-Apps | ✔ | S, T |
+| Verknüpfungen lesen (Ziel, Argumente, Ordner) | ✔ | P: alle Startmenü-Einträge des Test-PCs, 0 Abweichungen |
+| Auswahl „Installierte App“ mit Suche | ✔ | S; P: gleiche Apps wie im Original |
+| Dateien oder Ordner über das Windows-Auswahlfenster hinzufügen | ○ | Fenster nicht bedient |
+| Webadresse hinzufügen, falsche Adresse ablehnen | ✔ | S |
+| Starten mit Argumenten und Arbeitsordner | ✔ | S (Testprogramm) |
+| Starten von Store-Apps und Programmen mit Adminabfrage | ○ | |
+| Hineinziehen, herausziehen auf den Desktop, in eine andere Bubble ziehen | ✔ | S über die echten Ziehen-Schnittstellen; mit echter Maus ○ |
+| Defekte Einträge erkennen und löschen | ✔ | S |
+
+## 5. Verknüpfungen sicher aufbewahren
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Übernahme: erst kopieren und prüfen, dann speichern, dann Original entfernen | ✔ | T, S |
+| Fehler, gesperrte oder geänderte Originale lassen alles, wie es war | ✔ | T, S |
+| Fortsetzen nach Abbruch mitten in der Übernahme | ✔ | T |
+| Rückgabe auf den Desktop, nie überschreiben | ✔ | T, S |
+| Beim Beenden zurücklegen, beim Start wieder abholen, Position merken | ✔ | T; P: am echten Desktop, ausgelöst durch den Installer |
+| Neu angelegte Verknüpfungen von Updates wieder einsammeln | ✔ | S |
+| Doppelte vom öffentlichen Desktop entfernen | ○ | braucht eine Adminabfrage |
+| Kopiermodus (Original bleibt liegen) | ✔ | T |
+
+## 6. Verwaltung
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Gruppenliste, Neu, Umbenennen, Entfernen, Reiter Miniatur / Ordner | ✔ | S, B |
+| Strg+N legt eine Bubble an | ✔ | S |
+| Tabulatortaste, Umschalt+Tab, Enter, Leertaste, Tasten in Auswahllisten | ✔ | S; P: Reihenfolge neben dem Original geprüft. „Tracking starten“ wird übersprungen, solange die Messleiste zu ist △ |
+| Vorschau 1:3 und 1:1, Fenster wächst weich mit und gleitet zurück | ✔ | S, B |
+| Alle Regler, Kästchen und Knöpfe der Einstellungen | ✔ | S, B |
+| Deutsch und Englisch, sofort umschaltbar | ✔ | S, B |
+| Messleiste für CPU, RAM und Zeit | ✔ | S, B |
+| Sicherung exportieren und importieren (`.bubbles`, ältere `.json`), Grenzen, Schutz vor manipulierten Archiven | ✔ | T, S; Windows-Auswahlfenster ○ |
+| Verknüpfungen zurücklegen, neu verbinden, Diagnosebericht | ✔ | S |
+| Programmordner und Datenordner öffnen | ○ | |
+| Dropdown-Listen (Farbmodus, Glas) | △ | liegen im Fenster statt in einem eigenen kleinen Fenster; sehen gleich aus |
+
+## 7. Infobereich
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Symbol, Linksklick öffnet die Verwaltung | ✔ | S (Menü) |
+| Menü mit Versionszeile, Buchstabenbewegung, Einträgen, Beenden | ✔ | S, B |
+| Suche nach Updates | ○ | Ablauf mit nachgestellter Antwort geprüft, keine echte Anfrage |
+
+## 8. Start, Daten, Betrieb
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Gleiche `groups.json` (Schema 6) und `.bak`, Umstellung älterer Fassungen | ✔ | T: Kopie einer echten Konfiguration wird bytegleich zurückgeschrieben |
+| Defekte Konfiguration wird aus der Sicherung geholt | ✔ | T |
+| Portable Version, `--data-dir`, Ausweichen bei schreibgeschütztem Ordner | ✔ | T, S |
+| Schalter `--background`, `--portable`, `--smoke-test`, `--appearance-only`, `--design-preview`, `--measure-idle`, `--launch-probe` | ✔ | P, S |
+| Endcodes 0 bis 4 | ✔ | P; dabei Fehler beim Beenden gefunden und behoben |
+| Nur eine Instanz, zweiter Start öffnet die Verwaltung | ✔ | P |
+| Sauber beenden, wenn der Installer es verlangt | ✔ | P |
+| Mit Windows starten | ○ | Befehl geprüft (T), Eintrag nicht gesetzt |
+| Abmelden von Windows | △ | legt die Verknüpfungen erst beim endgültigen Abmelden zurück; Meldung simuliert, kein echtes Abmelden |
+| Diagnosebericht | △ | nennt „Rust …“ statt .NET, Wert für .NET-Speicher ist 0 |
+| Installer | ✔ | P: Testordner (Installieren, Update auch von der C#-Version, Entfernen) und echtes Update ohne Fenster; sichtbare Seiten ○ |
+
+## 9. Bildschirmleser (Windows-Bedienungshilfen)
+
+| Funktion | Stand | Beleg / Anmerkung |
+|---|---|---|
+| Verwaltung: Namen, Hinweise, Werte, Reihenfolge | ✔ | P: Element für Element mit dem Original verglichen; S |
+| Farbauswahl, Eingabefenster, Menüs, Infobereich-Menü, Miniatur, offener Ordner | ✔ | S über die Windows-Schnittstelle; Namen aus dem Quelltext des Originals |
+| Bedienen: drücken, einstellen, auswählen, aufklappen, Text setzen | ✔ | S |
+| Meldung, wenn die Auswahl wandert | ✔ | P: gleiche Meldungen wie im Original |
+| Installierte Apps auswählen | ○ | gemeldet werden nur die gerade sichtbaren Zeilen |
+| Buchstabenweises Mitlesen in Textfeldern | △ | der ganze Text wird gemeldet, die Schreibmarke nicht |
+| Mit einem echten Vorleseprogramm | ○ | nicht ausprobiert |
+
+Ganz fehlt nichts mehr.

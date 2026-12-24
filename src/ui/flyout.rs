@@ -1,0 +1,1118 @@
+//! Offener Ordner: Symbole starten, sortieren, herausziehen, ablegen.
+use super::bubble::{Bubble, SHADE, draw_lens, fit, track_leave};
+use super::look::{self, Tween, look, now};
+use super::menu::{self, Item, item, tip};
+use super::motion::{self, Frame, Motion, miniature_share};
+use crate::app::app;
+use crate::core::loc::t;
+use crate::core::spring::ease;
+use crate::core::{AppEntry, Guid, Spring, geometry};
+use crate::win::access::{self, Deed, Id, Role, Source};
+use crate::win::backdrop;
+use crate::win::drag::{self, DropZone};
+use crate::win::gfx::{Canvas, Icon, Paint, Pixels, Rect, Surface};
+use crate::win::run::{self, Window};
+use crate::win::{glass, shell, sys};
+use std::cell::{Cell, RefCell};
+use std::rc::{Rc, Weak};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::System::Com::IDataObject;
+use windows::Win32::UI::Accessibility::{UIA_CONTROLTYPE_ID, UIA_WindowControlTypeId};
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+const BAR: f64 = 10.;
+const EDGE: f64 = 23.;
+struct Tile {
+    entry: AppEntry,
+    icon: Option<Rc<Icon>>,
+    swell: Tween,
+    /// Heller Grund als Tauschziel
+    lit: Tween,
+    /// Weg vom alten Platz nach einem Tausch
+    glide: Option<(f64, f64, f64)>,
+}
+impl Tile {
+    fn new(entry: AppEntry) -> Self {
+        Self { entry, icon: None, swell: Tween::still(1.), lit: Tween::still(0.), glide: None }
+    }
+}
+const GLIDE: Spring = Spring::new(0.36, 0.86);
+
+/// Maße des Inhalts in DIP
+#[derive(Clone, Copy, Default)]
+pub struct Layout {
+    width: f64,
+    height: f64,
+    columns: usize,
+    step: f64,
+    icon: f64,
+    pub view: f64,
+    pub content: f64,
+}
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Part {
+    Tile(usize),
+    Bar,
+    Glass,
+}
+pub struct Flyout {
+    pub group: Guid,
+    anchor: Rc<Bubble>,
+    window: Cell<HWND>,
+    pub scale: Cell<f64>,
+    pub at: Cell<(f64, f64)>,
+    pub layout: Cell<Layout>,
+    tiles: RefCell<Vec<Tile>>,
+    pub scroll: Cell<f64>,
+    pub liquid: bool,
+    pub frosted: bool,
+    frost: RefCell<Option<Pixels>>,
+    lens: RefCell<Option<Pixels>>,
+    background: RefCell<Option<glass::Backdrop>>,
+    motion: RefCell<Option<Motion>>,
+    canvas: RefCell<Option<(Surface, Rect)>>,
+    pub captures: Cell<u32>,
+    animation: Cell<u64>,
+    auto: Cell<u64>,
+    busy: Cell<bool>,
+    closed: Cell<bool>,
+    folding: Cell<bool>,
+    pub prepared: Cell<bool>,
+    settled: Cell<bool>,
+    close_when_open: Cell<bool>,
+    leave_when_open: Cell<bool>,
+    force: Cell<bool>,
+    hover: Cell<Option<usize>>,
+    pub focus: Cell<usize>,
+    // Drücken und Sortieren
+    pressed: Cell<Option<usize>>,
+    glass_press: Cell<bool>,
+    down: Cell<(f64, f64)>,
+    pub hold: Cell<u64>,
+    pub sorting: Cell<bool>,
+    sorting_since: Cell<f64>,
+    pub picked: Cell<Option<usize>>,
+    grow: Cell<Tween>,
+    offset: Cell<(f64, f64)>,
+    target: Cell<Option<usize>>,
+    bar_grab: Cell<Option<f64>>,
+}
+impl Flyout {
+    pub fn new(anchor: Rc<Bubble>) -> Rc<Self> {
+        let s = app().state.borrow().settings.clone();
+        let group = anchor.group;
+        let f = Rc::new(Self {
+            group,
+            anchor,
+            window: Cell::default(),
+            scale: Cell::new(1.),
+            at: Cell::default(),
+            layout: Cell::default(),
+            tiles: RefCell::default(),
+            scroll: Cell::new(0.),
+            liquid: s.liquid_glass,
+            frosted: s.frosted(),
+            frost: RefCell::default(),
+            lens: RefCell::default(),
+            background: RefCell::default(),
+            motion: RefCell::default(),
+            canvas: RefCell::default(),
+            captures: Cell::new(0),
+            animation: Cell::new(0),
+            auto: Cell::new(0),
+            busy: Cell::new(false),
+            closed: Cell::new(false),
+            folding: Cell::new(false),
+            prepared: Cell::new(false),
+            settled: Cell::new(false),
+            close_when_open: Cell::new(false),
+            leave_when_open: Cell::new(false),
+            force: Cell::new(false),
+            hover: Cell::new(None),
+            focus: Cell::new(0),
+            pressed: Cell::new(None),
+            glass_press: Cell::new(false),
+            down: Cell::default(),
+            hold: Cell::new(0),
+            sorting: Cell::new(false),
+            sorting_since: Cell::new(0.),
+            picked: Cell::new(None),
+            grow: Cell::new(Tween::still(1.)),
+            offset: Cell::default(),
+            target: Cell::new(None),
+            bar_grab: Cell::new(None),
+        });
+        let name = app().group(group).map(|g| g.name).unwrap_or_default();
+        f.window.set(menu::layered(f.clone(), &name, WINDOW_EX_STYLE(0)));
+        f
+    }
+    pub fn hwnd(&self) -> HWND {
+        self.window.get()
+    }
+    pub fn anchor(&self) -> Rc<Bubble> {
+        self.anchor.clone()
+    }
+    fn animate(&self) -> bool {
+        look::animations(&app().state.borrow().settings) && !app().exiting()
+    }
+    pub fn animating(&self) -> bool {
+        self.motion.borrow().is_some()
+    }
+    pub fn opening(&self) -> bool {
+        !self.settled.get() && !self.closed.get()
+    }
+    pub fn closed(&self) -> bool {
+        self.closed.get()
+    }
+    pub fn has_sample(&self) -> bool {
+        self.lens.borrow().is_some() || self.frost.borrow().is_some()
+    }
+    pub fn is_active(&self) -> bool {
+        unsafe { GetForegroundWindow() == self.hwnd() }
+    }
+    fn mouse_over(&self) -> bool {
+        let (x, y) = sys::cursor();
+        !self.closed.get() && unsafe { WindowFromPoint(windows::Win32::Foundation::POINT { x, y }) == self.hwnd() }
+    }
+
+    // ---- Öffnen und Schließen
+    pub fn show(self: &Rc<Self>) {
+        let animate = self.animate();
+        if !animate {
+            self.anchor.set_expanded(true);
+        }
+        self.populate();
+        self.place();
+        let h = self.hwnd();
+        drag::accept_drops(h, Rc::new(Zone(Rc::downgrade(self))));
+        unsafe {
+            let _ = ShowWindow(h, SW_SHOWNA);
+            let _ = SetForegroundWindow(h);
+            let _ = SetFocus(Some(h));
+        }
+        if !self.liquid && !self.frosted {
+            let me = self.clone();
+            return run::post(move || me.reveal());
+        }
+        // Die Miniatur ist noch zu sehen und liegt oft unter dem Ordner: Sie bleibt aus der Aufnahme heraus.
+        let cover = backdrop::without(self.anchor.hwnd());
+        let excluded = cover.is_none() && sys::exclude_from_capture(self.anchor.hwnd(), true);
+        if cover.is_none() && !excluded {
+            self.anchor.set_expanded(true);
+        }
+        self.clone().sample_when_quiet(0, cover, excluded);
+    }
+    fn sample_when_quiet(self: Rc<Self>, tries: u32, cover: Option<backdrop::Cover>, excluded: bool) {
+        // Ein Ordner, der woanders noch zuklappt, darf nicht in dieses Glas geraten.
+        if tries < 16 && motion::active() && !self.closed.get() {
+            run::after(50., move || self.sample_when_quiet(tries + 1, cover, excluded));
+            return;
+        }
+        run::post(move || {
+            if !self.closed.get() {
+                sys::flush_composition();
+                self.captures.set(self.captures.get() + 1);
+                self.sample();
+            }
+            drop(cover);
+            if excluded {
+                sys::exclude_from_capture(self.anchor.hwnd(), false);
+            }
+            if !self.closed.get() {
+                self.reveal();
+            }
+        });
+    }
+    fn bounds(&self) -> Rect {
+        let (l, (x, y), k) = (self.layout.get(), self.at.get(), self.scale.get());
+        Rect::new(x, y, (l.width * k).round_ties_even(), (l.height * k).round_ties_even())
+    }
+    fn radius(&self) -> f64 {
+        let l = self.layout.get();
+        geometry::radius(app().state.borrow().settings.corner_roundness, l.width, l.height)
+    }
+    /// Eine Aufnahme für den Ordner und, wenn er sich bewegt, für den ganzen Weg ab der Miniatur
+    fn sample(&self) {
+        let (bounds, k) = (self.bounds(), self.scale.get());
+        if !self.liquid {
+            let Some(s) = backdrop::capture(bounds) else { return };
+            let soft = glass::soften(&s.pixels, 24.);
+            *self.frost.borrow_mut() = Some(backdrop::crop(&soft, bounds.x as i32 - s.x, bounds.y as i32 - s.y, bounds.width as i32, bounds.height as i32));
+            return;
+        }
+        let area = if self.animate() { motion::path(self.anchor.tile_bounds(), bounds) } else { bounds };
+        let Some(s) = backdrop::capture(area) else { return };
+        let b = glass::prepare(&s.pixels, k, s.x as f64, s.y as f64);
+        let options = {
+            let a = app();
+            let state = a.state.borrow();
+            look::liquid(&state.settings, state.group(self.group), self.radius() * k, k)
+        };
+        *self.lens.borrow_mut() = Some(glass::render(&b, bounds.x - b.x, bounds.y - b.y, bounds.width as usize, bounds.height as usize, &options, 1.));
+        *self.background.borrow_mut() = Some(b);
+    }
+    fn reveal(self: &Rc<Self>) {
+        if self.closed.get() || self.folding.get() {
+            self.prepared.set(true);
+            return;
+        }
+        if self.animate() && self.anchor.tile_bounds().width > 0. {
+            self.start(true);
+        } else {
+            self.paint();
+            self.anchor.set_expanded(true);
+            self.landed();
+        }
+        self.prepared.set(true);
+        self.arm_auto_close();
+    }
+    fn start(self: &Rc<Self>, open: bool) {
+        let (from, to, k) = (self.anchor.tile_bounds(), self.bounds(), self.scale.get());
+        let s = app().state.borrow().settings.clone();
+        let icons = {
+            let tiles = self.tiles.borrow();
+            let icon = |i: usize| {
+                let r = self.icon_rect(i);
+                Rect::new(to.x + r.x * k, to.y + r.y * k, r.width * k, r.height * k)
+            };
+            tiles.iter().enumerate().filter_map(|(i, t)| Some((i, t.icon.clone()?, icon(i)))).collect()
+        };
+        let radii = (s.bubble_corner_radius * from.width / s.miniature_size.max(1.), self.radius() * k);
+        let m = Motion::new(open, from, to, radii, self.anchor.grid(), icons);
+        let area = motion::path(from, to);
+        *self.canvas.borrow_mut() = Some((Surface::new(area.width as i32, area.height as i32), area));
+        *self.motion.borrow_mut() = Some(m);
+        self.pass_clicks(true);
+        // Das erste Bild sieht genau aus wie die Miniatur; danach tritt sie zur Seite.
+        self.paint_motion();
+        if open {
+            self.anchor.set_expanded(true);
+        }
+        let me = self.clone();
+        run::animate(move || me.paint_motion());
+    }
+    /// Während der Bewegung gehen Klicks durch das Fenster hindurch.
+    fn pass_clicks(&self, through: bool) {
+        unsafe {
+            let ex = GetWindowLongPtrW(self.hwnd(), GWL_EXSTYLE) as u32;
+            let next = if through { ex | WS_EX_TRANSPARENT.0 } else { ex & !WS_EX_TRANSPARENT.0 };
+            SetWindowLongPtrW(self.hwnd(), GWL_EXSTYLE, next as isize);
+        }
+    }
+    fn paint_motion(self: &Rc<Self>) -> bool {
+        if self.closed.get() {
+            return false;
+        }
+        let (frame, opening) = {
+            let m = self.motion.borrow();
+            let Some(m) = m.as_ref() else { return false };
+            let frame = m.at(m.clock(now()));
+            if !(frame.last && m.opening()) {
+                self.draw_motion(m, &frame);
+            }
+            (frame.last, m.opening())
+        };
+        if !frame {
+            return true;
+        }
+        if opening {
+            self.motion.borrow_mut().take();
+            self.canvas.borrow_mut().take();
+            self.paint();
+            self.pass_clicks(false);
+            self.landed();
+        } else {
+            self.anchor.set_expanded(false);
+            self.finish();
+        }
+        false
+    }
+    fn draw_motion(&self, m: &Motion, f: &Frame) {
+        let canvas = self.canvas.borrow();
+        let Some((surface, area)) = canvas.as_ref() else { return };
+        let k = self.scale.get();
+        let dip = |r: Rect| Rect::new((r.x - area.x) / k, (r.y - area.y) / k, r.width / k, r.height / k);
+        let (s, g) = {
+            let a = app();
+            let state = a.state.borrow();
+            (state.settings.clone(), state.group(self.group).cloned())
+        };
+        let lens = self.live_lens(f, &s, g.as_ref());
+        surface.draw(k, true, |c| {
+            let (r, radius) = (dip(f.glass), f.radius / k);
+            if let Some(lens) = &lens {
+                let opacity = s.opacity + (s.folder_opacity() - s.opacity) * f.p;
+                draw_lens(c, r, radius, lens, opacity, 1.);
+            } else {
+                let mini = miniature_share(f.p);
+                let blob = ((1. - mini) * 1.6).clamp(0., 1.);
+                let all = Rect::new(0., 0., area.width / k, area.height / k);
+                c.layer(all, None, blob, None, || self.draw_ground(c, r, radius));
+                c.layer(all, None, mini, None, || c.border(r, radius, 1., &look::bubble_glass(&s, g.as_ref()), &look::bubble_rim(&s)));
+            }
+            for (track, (r, opacity)) in m.tracks.iter().zip(&f.icons) {
+                c.icon(&track.icon, dip(*r), *opacity);
+            }
+        });
+        surface.present(self.hwnd(), area.x as i32, area.y as i32, 1.);
+    }
+    /// Reisendes Liquid Glass; große Flächen unterwegs in halber Auflösung
+    fn live_lens(&self, f: &Frame, s: &crate::core::BubbleSettings, g: Option<&crate::core::BubbleGroup>) -> Option<Pixels> {
+        let b = self.background.borrow();
+        let b = b.as_ref()?;
+        let r = f.glass;
+        if r.width < 2. || r.height < 2. {
+            return None;
+        }
+        let options = look::liquid(s, g, f.radius, self.scale.get());
+        let resolution = if r.width * r.height > 60_000. && f.p > 0.03 && f.p < 0.97 { 0.5 } else { 1. };
+        Some(glass::render(b, r.x - b.x, r.y - b.y, r.width.round_ties_even() as usize, r.height.round_ties_even() as usize, &options, resolution))
+    }
+    fn landed(self: &Rc<Self>) {
+        if self.settled.replace(true) || self.closed.get() || self.folding.get() {
+            return;
+        }
+        if self.close_when_open.get() || self.leave_when_open.get() && !self.is_active() && !self.busy.get() && !menu::is_open() {
+            let me = self.clone();
+            run::post(move || me.close());
+        }
+    }
+    /// Schließt auf Wunsch der App: ein laufendes Öffnen kehrt sofort um.
+    pub fn close_now(self: &Rc<Self>) {
+        self.force.set(true);
+        self.close();
+    }
+    pub fn close(self: &Rc<Self>) {
+        if self.closed.get() || self.folding.get() {
+            return;
+        }
+        if !self.animate() {
+            self.anchor.set_expanded(false);
+            return self.finish();
+        }
+        if self.opening() && !self.force.get() {
+            self.close_when_open.set(true);
+            return;
+        }
+        self.folding.set(true);
+        tip::hide();
+        if self.sorting.get() { self.stop_sorting() } else { self.cancel_press() }
+        if let Some(m) = self.motion.borrow_mut().as_mut() {
+            m.reverse(now());
+            return;
+        }
+        if !self.settled.get() {
+            // Noch nichts zu sehen: ohne Bewegung gehen.
+            self.anchor.set_expanded(false);
+            return self.finish();
+        }
+        self.start(false);
+    }
+    fn finish(self: &Rc<Self>) {
+        if self.closed.replace(true) {
+            return;
+        }
+        run::cancel(self.auto.replace(0));
+        run::cancel(self.hold.replace(0));
+        run::cancel(self.animation.replace(0));
+        tip::hide();
+        drag::refuse_drops(self.hwnd());
+        app().flyout_closed(self);
+        unsafe {
+            let _ = DestroyWindow(self.hwnd());
+        }
+        let me = self.clone();
+        // Erst nach dem laufenden Bild freigeben, das die Bewegung noch in der Hand hält
+        run::post(move || {
+            me.motion.borrow_mut().take();
+            me.canvas.borrow_mut().take();
+            me.frost.borrow_mut().take();
+            me.lens.borrow_mut().take();
+            me.background.borrow_mut().take();
+        });
+    }
+    pub fn arm_auto_close(self: &Rc<Self>) {
+        run::cancel(self.auto.replace(0));
+        let s = app().state.borrow().settings.clone();
+        if !s.auto_close_folders || self.closed.get() || self.folding.get() || !self.prepared.get() || self.mouse_over() {
+            return;
+        }
+        let me = self.clone();
+        self.auto.set(run::after(s.auto_close_seconds.clamp(1, 120) as f64 * 1000., move || {
+            me.auto.set(0);
+            // Nie mitten in etwas: auf die nächste Ruhe warten.
+            if me.busy.get() || menu::is_open() || me.sorting.get() || me.hold.get() != 0 || me.mouse_over() || me.animating() {
+                return me.arm_auto_close();
+            }
+            if app().is_current(&me) { app().close_flyout() } else { me.close() }
+        }));
+    }
+    pub fn auto_close_armed(&self) -> bool {
+        self.auto.get() != 0
+    }
+
+    // ---- Aufbau
+    fn place(&self) {
+        let a = self.anchor.window_bounds();
+        let monitor = sys::monitor_at(a.x + a.width / 2., a.y + a.height / 2.);
+        let k = sys::monitor_scale(&monitor);
+        self.scale.set(k);
+        self.arrange(monitor.work);
+        let b = self.bounds();
+        self.at.set(geometry::flyout(a, b.width, b.height, monitor.work));
+        let (x, y) = self.at.get();
+        self.at.set((x.round_ties_even(), y.round_ties_even()));
+    }
+    fn arrange(&self, work: Rect) {
+        let k = self.scale.get();
+        let px = |v: f64| (v * k).round_ties_even() / k;
+        let s = app().state.borrow().settings.clone();
+        let count = self.tiles.borrow().len();
+        let width = (s.columns as f64 * s.tile_size + 48.).min((work.width / k - 24.).max(180.));
+        let limit = ((work.height / k - 28.).max(100.) - 48.).max(80.);
+        let step = px(s.tile_size);
+        let fill = |available: f64| {
+            let columns = ((available / step + 1e-6).floor() as usize).max(1);
+            (columns, if count == 0 { s.tile_size * 2. } else { count.div_ceil(columns) as f64 * step })
+        };
+        let inner = width - 2. * EDGE;
+        let (mut columns, mut content) = fill(inner);
+        if content > limit {
+            (columns, content) = fill(inner - BAR);
+        }
+        let view = content.min(limit);
+        self.layout.set(Layout { width: px(width), height: px(view + 2. * EDGE), columns, step, icon: px((s.tile_size * 72. / 116.).min(112.)), view, content });
+        self.scroll.set(self.scroll.get().clamp(0., (content - view).max(0.)));
+    }
+    pub fn populate(self: &Rc<Self>) {
+        self.cancel_press();
+        let items = app().group(self.group).map(|g| g.items).unwrap_or_default();
+        *self.tiles.borrow_mut() = items.into_iter().map(Tile::new).collect();
+        let targets: Vec<(Guid, String)> = self.tiles.borrow().iter().map(|t| (t.entry.id, app().resolve(&t.entry.target))).collect();
+        for (i, (id, target)) in targets.into_iter().enumerate() {
+            let me = Rc::downgrade(self);
+            let icon = shell::icon(&target, move |icon| {
+                let Some(me) = me.upgrade() else { return };
+                if let Some(t) = me.tiles.borrow_mut().iter_mut().find(|t| t.entry.id == id) {
+                    t.icon = icon;
+                }
+                me.repaint();
+            });
+            self.tiles.borrow_mut()[i].icon = icon;
+        }
+        self.hover.set(None);
+    }
+    /// Nach Änderungen am Inhalt: neu füllen, einpassen und zeichnen
+    pub fn refresh(self: &Rc<Self>) {
+        if self.closed.get() || self.folding.get() {
+            return;
+        }
+        self.populate();
+        let old = self.bounds();
+        self.place();
+        if self.bounds() != old && self.settled.get() {
+            // Das Glas zeigt den Hintergrund an seiner Stelle; bei neuer Größe rechnet es aus derselben Aufnahme.
+            self.relens();
+        }
+        self.repaint();
+    }
+    fn relens(&self) {
+        let b = self.background.borrow();
+        let Some(b) = b.as_ref() else { return };
+        let (r, k) = (self.bounds(), self.scale.get());
+        let a = app();
+        let state = a.state.borrow();
+        let o = look::liquid(&state.settings, state.group(self.group), self.radius() * k, k);
+        *self.lens.borrow_mut() = Some(glass::render(b, r.x - b.x, r.y - b.y, r.width as usize, r.height as usize, &o, 1.));
+    }
+    pub fn tile_rect(&self, i: usize) -> Rect {
+        let l = self.layout.get();
+        Rect::new(EDGE + (i % l.columns.max(1)) as f64 * l.step, EDGE + (i / l.columns.max(1)) as f64 * l.step - self.scroll.get(), l.step, l.step)
+    }
+    pub fn icon_rect(&self, i: usize) -> Rect {
+        let (t, l, k) = (self.tile_rect(i), self.layout.get(), self.scale.get());
+        let gap = ((l.step - l.icon) / 2. * k).round_ties_even() / k;
+        Rect::new(t.x + gap, t.y + gap, l.icon, l.icon)
+    }
+    fn view(&self) -> Rect {
+        let l = self.layout.get();
+        Rect::new(EDGE, EDGE, l.width - 2. * EDGE, l.view)
+    }
+    /// Schieber der Bildlaufleiste, falls sie nötig ist
+    fn grip(&self) -> Option<Rect> {
+        let (l, v) = (self.layout.get(), self.view());
+        if l.content <= l.view + 0.5 {
+            return None;
+        }
+        let h = (l.view * l.view / l.content).max(28.);
+        Some(Rect::new(v.right() - BAR, v.y + (l.view - h) * self.scroll.get() / (l.content - l.view), BAR, h))
+    }
+    fn hit(&self, x: f64, y: f64) -> Part {
+        let v = self.view();
+        if !v.contains(x, y) {
+            return Part::Glass;
+        }
+        if self.grip().is_some() && x >= v.right() - BAR {
+            return Part::Bar;
+        }
+        let n = self.tiles.borrow().len();
+        (0..n).find(|i| self.tile_rect(*i).contains(x, y)).map_or(Part::Glass, Part::Tile)
+    }
+    fn point(&self) -> (f64, f64) {
+        let ((x, y), (l, t), k) = (sys::cursor(), self.at.get(), self.scale.get());
+        ((x as f64 - l) / k, (y as f64 - t) / k)
+    }
+
+    // ---- Zeichnen
+    fn draw_ground(&self, c: &Canvas, r: Rect, radius: f64) {
+        let a = app();
+        let state = a.state.borrow();
+        let (s, g) = (&state.settings, state.group(self.group));
+        if let Some(lens) = self.lens.borrow().as_ref() {
+            return draw_lens(c, r, radius, lens, s.folder_opacity(), 1.);
+        }
+        let rim = if !look().contrast && s.folder_opacity() <= 0. { Paint::NONE } else { look::rim() };
+        if let Some(frost) = self.frost.borrow().as_ref() {
+            c.image_round(frost, r.inset(0.5), radius, 1.);
+        }
+        c.border(r, radius, 1., &look::folder_glass(s, g), &rim);
+    }
+    pub fn repaint(self: &Rc<Self>) {
+        if self.settled.get() && !self.animating() {
+            self.paint();
+            access::notice(self.clone());
+        }
+    }
+    fn paint(&self) {
+        if self.closed.get() {
+            return;
+        }
+        let b = self.bounds();
+        let s = Surface::new(b.width as i32, b.height as i32);
+        s.draw(self.scale.get(), true, |c| self.draw(c));
+        s.present(self.hwnd(), b.x as i32, b.y as i32, 1.);
+    }
+    /// Der ruhende Ordner als Bild, für den Bildvergleich
+    pub fn pixels(&self) -> Option<Pixels> {
+        let b = self.bounds();
+        let s = Surface::new(b.width as i32, b.height as i32);
+        s.draw(self.scale.get(), true, |c| self.draw(c));
+        Some(s.pixels())
+    }
+    fn draw(&self, c: &Canvas) {
+        let l = self.layout.get();
+        self.draw_ground(c, Rect::new(0., 0., l.width, l.height), self.radius());
+        c.clip(self.view(), || {
+            let tiles = self.tiles.borrow();
+            let top = |i: &usize| self.picked.get() == Some(*i) || tiles[*i].glide.is_some();
+            let (above, below): (Vec<usize>, Vec<usize>) = (0..tiles.len()).partition(top);
+            for i in below.into_iter().chain(above) {
+                self.draw_tile(c, i, &tiles[i]);
+            }
+        });
+        if let Some(g) = self.grip() {
+            let (x, y) = self.point();
+            let v = self.view();
+            let over = self.bar_grab.get().is_some() || (v.contains(x, y) && x >= v.right() - BAR && self.mouse_over());
+            let side = if self.bar_grab.get().is_some() || g.contains(x, y) && over { 2. } else { 3. };
+            c.fill(Rect::new(g.x + side, g.y, g.width - 2. * side, g.height), 3., &look().muted.fade(if over { 0.85 } else { 0.45 }).into());
+        }
+    }
+    fn draw_tile(&self, c: &Canvas, i: usize, t: &Tile) {
+        let r = self.tile_rect(i);
+        if r.bottom() < 0. || r.y > self.layout.get().height {
+            return;
+        }
+        let lit = t.lit.value();
+        if lit > 0. {
+            c.fill(r, 16., &SHADE.fade(lit).into());
+        }
+        let Some(icon) = &t.icon else { return };
+        let (cx, cy) = r.center();
+        let (mut dx, mut dy) = (0., 0.);
+        if let Some((x, y, start)) = t.glide {
+            let left = 1. - GLIDE.value(now() - start);
+            (dx, dy) = (x * left, y * left);
+        }
+        let (mut size, mut angle) = (t.swell.value(), 0.);
+        if self.picked.get() == Some(i) {
+            size *= self.grow.get().value();
+            let (x, y) = self.offset.get();
+            (dx, dy) = (dx + x * t.swell.value(), dy + y * t.swell.value());
+        } else if self.sorting.get() && self.animate() {
+            angle = wiggle(i, now() - self.sorting_since.get());
+        }
+        let at = fit(self.icon_rect(i), icon.aspect());
+        let still = size == 1. && angle == 0. && dx == 0. && dy == 0.;
+        if still {
+            return c.icon(icon, at, 1.);
+        }
+        c.moved(dx, dy, || c.scaled(size, size, cx, cy, || c.turned(angle, cx, cy, || c.icon(icon, at, 1.))));
+    }
+    fn moving(&self) -> bool {
+        let end = GLIDE.settle_time();
+        let mut tiles = self.tiles.borrow_mut();
+        for t in tiles.iter_mut() {
+            if t.glide.is_some_and(|g| now() - g.2 > end) {
+                t.glide = None;
+            }
+        }
+        (self.sorting.get() && self.animate()) || !self.grow.get().done() || tiles.iter().any(|t| !t.swell.done() || !t.lit.done() || t.glide.is_some())
+    }
+    fn run_animation(self: &Rc<Self>) {
+        self.repaint();
+        if self.animation.get() != 0 || self.closed.get() {
+            return;
+        }
+        let me = self.clone();
+        self.animation.set(run::animate(move || {
+            let more = me.moving() && !me.closed.get();
+            me.repaint();
+            if !more {
+                me.animation.set(0);
+            }
+            more
+        }));
+    }
+    fn set_hover(self: &Rc<Self>, next: Option<usize>) {
+        if self.hover.replace(next) == next {
+            return;
+        }
+        for (i, t) in self.tiles.borrow_mut().iter_mut().enumerate() {
+            if Some(i) == next { t.swell.aim(1.12, 200., ease::cubic_out) } else { t.swell.aim(1., 300., ease::cubic_out) }
+        }
+        self.run_animation();
+    }
+
+    // ---- Sortieren
+    fn begin_press(self: &Rc<Self>, i: usize) {
+        self.cancel_press();
+        self.pressed.set(Some(i));
+        if self.sorting.get() {
+            return self.pick(i);
+        }
+        let me = self.clone();
+        self.hold.set(run::after(500., move || {
+            me.hold.set(0);
+            let Some(i) = me.pressed.get().filter(|_| me.is_active()) else { return };
+            me.sorting.set(true);
+            me.sorting_since.set(now());
+            tip::hide();
+            me.pick(i);
+        }));
+    }
+    fn pick(self: &Rc<Self>, i: usize) {
+        self.picked.set(Some(i));
+        self.offset.set((0., 0.));
+        self.grow.set(if self.animate() { Tween::new(1.06, 1.12, 180., ease::cubic_out) } else { Tween::still(1.12) });
+        self.run_animation();
+    }
+    fn aim_at(self: &Rc<Self>, next: Option<usize>) {
+        let old = self.target.replace(next);
+        if old == next {
+            return;
+        }
+        let ms = if self.animate() { 180. } else { 0. };
+        let mut tiles = self.tiles.borrow_mut();
+        if let Some(t) = old.and_then(|i| tiles.get_mut(i)) {
+            t.lit.aim(0., 220., ease::linear);
+        }
+        if let Some(t) = next.and_then(|i| tiles.get_mut(i)) {
+            t.lit = Tween::new(0., 1., ms, ease::linear);
+        }
+        drop(tiles);
+        self.run_animation();
+    }
+    fn cancel_press(self: &Rc<Self>) {
+        run::cancel(self.hold.replace(0));
+        self.aim_at(None);
+        self.picked.set(None);
+        self.offset.set((0., 0.));
+        self.grow.set(Tween::still(1.));
+        if self.pressed.replace(None).is_some() {
+            unsafe {
+                let _ = ReleaseCapture();
+            }
+        }
+        self.repaint();
+    }
+    fn stop_sorting(self: &Rc<Self>) {
+        self.sorting.set(false);
+        self.cancel_press();
+    }
+    fn drop_picked(self: &Rc<Self>) {
+        let (picked, target, offset) = (self.picked.get(), self.target.get(), self.offset.get());
+        self.cancel_press();
+        let Some((a, b)) = picked.zip(target).filter(|(a, b)| a != b) else { return };
+        self.swap(a, b, offset);
+    }
+    /// Tauscht zwei Einträge; beide gleiten sichtbar auf ihren neuen Platz.
+    pub fn swap(self: &Rc<Self>, a: usize, b: usize, offset: (f64, f64)) {
+        let ids = {
+            let tiles = self.tiles.borrow();
+            let (Some(x), Some(y)) = (tiles.get(a), tiles.get(b)) else { return };
+            (x.entry.id, y.entry.id)
+        };
+        let (from_a, from_b) = (self.tile_rect(a), self.tile_rect(b));
+        self.with_dialog(|| app().swap_entries(self.group, ids.0, ids.1));
+        self.populate();
+        if self.animate() {
+            for (id, x, y) in [(ids.0, from_a.x + offset.0, from_a.y + offset.1), (ids.1, from_b.x, from_b.y)] {
+                let at = self.tiles.borrow().iter().position(|t| t.entry.id == id);
+                if let Some(i) = at {
+                    let r = self.tile_rect(i);
+                    let (dx, dy) = (x - r.x, y - r.y);
+                    if dx.hypot(dy) >= 0.5 {
+                        self.tiles.borrow_mut()[i].glide = Some((dx, dy, now()));
+                    }
+                }
+            }
+        }
+        self.run_animation();
+    }
+    fn with_dialog(self: &Rc<Self>, action: impl FnOnce()) {
+        self.busy.set(true);
+        action();
+        self.busy.set(false);
+        if !self.closed.get() {
+            unsafe {
+                let _ = SetForegroundWindow(self.hwnd());
+            }
+        }
+    }
+    fn launch(self: &Rc<Self>, id: Guid) {
+        let Some(entry) = app().group(self.group).and_then(|g| g.entry(id).cloned()) else { return };
+        match app().launch(&entry) {
+            Ok(()) => self.close(),
+            Err(e) => {
+                self.busy.set(true);
+                sys::error(&e);
+                self.busy.set(false);
+            }
+        }
+    }
+    fn export(self: &Rc<Self>, i: usize) {
+        let Some(id) = self.tiles.borrow().get(i).map(|t| t.entry.id) else { return };
+        self.cancel_press();
+        tip::hide();
+        self.busy.set(true);
+        app().drag_entry(self.group, id);
+        self.busy.set(false);
+        if self.closed.get() {
+            return;
+        }
+        if !self.is_active() && !menu::is_open() { self.close() } else { self.refresh() }
+    }
+    pub fn entry_menu(self: &Rc<Self>, id: Guid) -> Vec<Item> {
+        let group = self.group;
+        let (a, b, c) = (self.clone(), self.clone(), self.clone());
+        let mut delete = item(t("Aus Gruppe löschen", "Remove from group"), move || {
+            c.with_dialog(|| app().delete_entry(group, id));
+            c.refresh();
+        });
+        delete.tip = t("Entfernt nur diesen Eintrag. Keine Dateien oder Programme werden gelöscht und keine Verknüpfung wird auf dem Desktop angelegt.", "Removes only this entry. No files or programs are deleted and no shortcut is placed on the desktop.");
+        vec![
+            item(t("Starten", "Launch"), move || a.launch(id)),
+            item(t("Zurück zum Desktop", "Back to desktop"), move || {
+                b.with_dialog(|| app().remove_entry(group, id));
+                b.refresh();
+            }),
+            delete,
+        ]
+    }
+    fn add_menu(self: &Rc<Self>) -> Vec<Item> {
+        let group = self.group;
+        let make = |text: String, action: Box<dyn Fn()>| {
+            let me = self.clone();
+            item(text, move || {
+                me.with_dialog(&action);
+                me.refresh();
+            })
+        };
+        let owner = self.hwnd();
+        vec![
+            make(t("Dateien / Verknüpfungen hinzufügen …", "Add files / shortcuts …"), Box::new(move || app().add_files(group, false))),
+            make(t("Ordner hinzufügen …", "Add folder …"), Box::new(move || app().add_folder(group, false))),
+            make(t("Installierte App hinzufügen …", "Add installed app …"), Box::new(move || app().pick_app(group, false))),
+            make(t("Webadresse hinzufügen …", "Add web address …"), Box::new(move || app().add_web(group, Some(owner), false))),
+        ]
+    }
+    fn show_menu(self: &Rc<Self>, part: Part, at: Option<(f64, f64)>) {
+        self.cancel_press();
+        let id = if let Part::Tile(i) = part { self.tiles.borrow().get(i).map(|t| t.entry.id) } else { None };
+        let items = id.map_or_else(|| self.add_menu(), |id| self.entry_menu(id));
+        match at {
+            Some((x, y)) => menu::show_at(items, x, y),
+            None => menu::show(items),
+        }
+        // Wer das Menü mit einem Klick daneben schließt, verlässt damit auch den Ordner.
+        if !self.closed.get() && !self.is_active() && !self.busy.get() {
+            self.close();
+        }
+    }
+    fn scroll_to(self: &Rc<Self>, to: f64) {
+        let l = self.layout.get();
+        let to = to.clamp(0., (l.content - l.view).max(0.));
+        if self.scroll.replace(to) != to {
+            self.repaint();
+        }
+    }
+    fn step_focus(self: &Rc<Self>, by: isize) {
+        let n = self.tiles.borrow().len() as isize;
+        if n == 0 {
+            return;
+        }
+        let next = self.focus.get() as isize + by;
+        if by.abs() == 1 && !(0..n).contains(&next) {
+            self.focus.set(next.rem_euclid(n) as usize);
+        } else if (0..n).contains(&next) {
+            self.focus.set(next as usize);
+        }
+        let (r, v) = (self.tile_rect(self.focus.get()), self.view());
+        if r.y < v.y {
+            self.scroll_to(self.scroll.get() + r.y - v.y);
+        } else if r.bottom() > v.bottom() {
+            self.scroll_to(self.scroll.get() + r.bottom() - v.bottom());
+        }
+        access::notice(self.clone());
+    }
+    fn mouse_moved(self: &Rc<Self>) {
+        let (x, y) = self.point();
+        if let Some(grab) = self.bar_grab.get() {
+            let (l, Some(g)) = (self.layout.get(), self.grip()) else { return };
+            return self.scroll_to((y - grab - EDGE) / (l.view - g.height).max(1.) * (l.content - l.view));
+        }
+        let (dx, dy) = (x - self.down.get().0, y - self.down.get().1);
+        if self.picked.get().is_some() {
+            self.offset.set((dx, dy));
+            let over = match self.hit(x, y) {
+                Part::Tile(i) if self.picked.get() != Some(i) => Some(i),
+                _ => None,
+            };
+            self.aim_at(over);
+            return self.run_animation();
+        }
+        if let Some(i) = self.pressed.get() {
+            if dx.hypot(dy) >= 8. {
+                self.export(i);
+            }
+            return;
+        }
+        let part = self.hit(x, y);
+        self.set_hover(if let Part::Tile(i) = part { Some(i) } else { None });
+        let text = match part {
+            Part::Tile(i) if !self.sorting.get() => self.tiles.borrow().get(i).map(|t| t.entry.clone()).map(|e| format!("{}\n{}", e.name, app().entry_location(&e))),
+            _ => None,
+        };
+        tip::track(&text.unwrap_or_default());
+        if self.grip().is_some() {
+            self.repaint();
+        }
+    }
+}
+/// Zittern beim Sortieren: ±2° hin und her, je Spalte etwas versetzt
+fn wiggle(i: usize, t: f64) -> f64 {
+    let (half, begin) = ((120. + (i % 3) as f64 * 15.) / 1000., (i % 3) as f64 * 0.035);
+    if t < begin {
+        return 0.;
+    }
+    let k = ((t - begin) / half) % 2.;
+    -2. + 4. * if k <= 1. { k } else { 2. - k }
+}
+const TILE: &str = "kachel";
+impl Source for Flyout {
+    fn window(&self) -> HWND {
+        self.hwnd()
+    }
+    fn kind(&self) -> UIA_CONTROLTYPE_ID {
+        UIA_WindowControlTypeId
+    }
+    fn parts(&self) -> Vec<access::Part> {
+        let Ok(tiles) = self.tiles.try_borrow() else { return vec![] };
+        let help = if self.sorting.get() {
+            t("Sortiermodus · Auf ein anderes Symbol ziehen zum Platztausch · Esc beendet das Sortieren", "Sorting mode · drag onto another icon to swap places · Esc ends sorting")
+        } else {
+            t("Kurz klicken zum Starten · Gedrückt halten zum Sortieren", "Click to launch · press and hold to sort")
+        };
+        let (b, k, v) = (self.bounds(), self.scale.get(), self.view());
+        let part = |(i, tile): (usize, &Tile)| {
+            let r = self.tile_rect(i);
+            let seen = r.intersect(v);
+            access::Part { id: (TILE, i), parent: None, role: Role::Button, name: tile.entry.name.clone(), help: help.clone(), r: Rect::new(b.x + r.x * k, b.y + r.y * k, r.width * k, r.height * k), hidden: seen.width <= 0. || seen.height <= 0., enabled: true, focus: true }
+        };
+        tiles.iter().enumerate().map(part).collect()
+    }
+    fn focused(&self) -> Option<Id> {
+        (self.focus.get() < self.tiles.try_borrow().ok()?.len()).then(|| (TILE, self.focus.get()))
+    }
+    fn aim(self: Rc<Self>, id: Id) {
+        self.focus.set(id.1);
+        self.step_focus(0);
+    }
+    fn perform(self: Rc<Self>, id: Id, _: Deed) {
+        let entry = self.tiles.borrow().get(id.1).map(|t| t.entry.id);
+        if let Some(entry) = entry.filter(|_| !self.sorting.get()) {
+            run::post(move || self.launch(entry));
+        }
+    }
+}
+impl Window for Flyout {
+    fn source(self: Rc<Self>, _: HWND) -> Option<Rc<dyn Source>> {
+        Some(self)
+    }
+    fn message(self: Rc<Self>, h: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> Option<LRESULT> {
+        if self.folding.get() && !matches!(message, WM_ACTIVATE | WM_NCDESTROY) {
+            return None;
+        }
+        match message {
+            WM_SETCURSOR => {
+                let (x, y) = self.point();
+                let shape = match self.hit(x, y) {
+                    Part::Tile(_) if self.sorting.get() => IDC_SIZEALL,
+                    Part::Tile(_) => IDC_HAND,
+                    _ => IDC_ARROW,
+                };
+                unsafe {
+                    SetCursor(LoadCursorW(None, shape).ok());
+                }
+                return Some(LRESULT(1));
+            }
+            WM_ACTIVATE => {
+                if wp.0 & 0xFFFF != 0 {
+                    self.leave_when_open.set(false);
+                    return Some(LRESULT(0));
+                }
+                if self.folding.get() || self.closed.get() {
+                    return Some(LRESULT(0));
+                }
+                if self.sorting.get() { self.stop_sorting() } else { self.cancel_press() }
+                let me = self.clone();
+                run::post(move || {
+                    if me.busy.get() || me.is_active() || menu::is_open() || me.closed.get() {
+                        return;
+                    }
+                    if me.opening() { me.leave_when_open.set(true) } else { me.close() }
+                });
+            }
+            WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
+                tip::hide();
+                let (x, y) = self.point();
+                self.down.set((x, y));
+                let part = self.hit(x, y);
+                self.glass_press.set(part == Part::Glass && !self.opening() && !self.sorting.get());
+                unsafe {
+                    SetCapture(h);
+                }
+                match part {
+                    Part::Tile(i) => self.begin_press(i),
+                    Part::Glass if self.sorting.get() => self.stop_sorting(),
+                    Part::Glass => {}
+                    Part::Bar => {
+                        let Some(g) = self.grip() else { return Some(LRESULT(0)) };
+                        if y < g.y {
+                            self.scroll_to(self.scroll.get() - self.layout.get().view);
+                        } else if y >= g.bottom() {
+                            self.scroll_to(self.scroll.get() + self.layout.get().view);
+                        } else {
+                            self.bar_grab.set(Some(y - g.y));
+                        }
+                    }
+                }
+            }
+            WM_LBUTTONUP => {
+                let (x, y) = self.point();
+                let part = self.hit(x, y);
+                run::cancel(self.hold.replace(0));
+                if self.bar_grab.take().is_some() {
+                    self.repaint();
+                } else if self.picked.get().is_some() {
+                    self.drop_picked();
+                } else if let Some(i) = self.pressed.get() {
+                    let id = self.tiles.borrow().get(i).map(|t| t.entry.id);
+                    self.cancel_press();
+                    if let Some(id) = id.filter(|_| part == Part::Tile(i) && !self.sorting.get()) {
+                        self.launch(id);
+                    }
+                }
+                let glass = self.glass_press.replace(false);
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                let (dx, dy) = (x - self.down.get().0, y - self.down.get().1);
+                if glass && part == Part::Glass && dx.hypot(dy) < 6. {
+                    self.close();
+                }
+            }
+            WM_CAPTURECHANGED => {
+                self.bar_grab.set(None);
+                if self.pressed.get().is_some() {
+                    self.cancel_press();
+                }
+            }
+            WM_MOUSEMOVE => {
+                run::cancel(self.auto.replace(0));
+                track_leave(h);
+                self.mouse_moved();
+            }
+            WM_MOUSELEAVE => {
+                tip::hide();
+                self.set_hover(None);
+                self.repaint();
+                self.arm_auto_close();
+            }
+            WM_MOUSEWHEEL => {
+                let notches = ((wp.0 >> 16) & 0xFFFF) as i16 as f64 / 120.;
+                self.scroll_to(self.scroll.get() - notches * 48.);
+                self.mouse_moved();
+            }
+            WM_RBUTTONUP => {
+                let (x, y) = self.point();
+                self.show_menu(self.hit(x, y), None);
+            }
+            WM_CONTEXTMENU if lp.0 == -1 => {
+                let i = self.focus.get().min(self.tiles.borrow().len().saturating_sub(1));
+                let (r, b, k) = (self.tile_rect(i), self.bounds(), self.scale.get());
+                let part = if self.tiles.borrow().is_empty() { Part::Glass } else { Part::Tile(i) };
+                self.show_menu(part, Some((b.x + r.center().0 * k, b.y + r.center().1 * k)));
+            }
+            WM_KEYDOWN => {
+                let columns = self.layout.get().columns as isize;
+                match VIRTUAL_KEY(wp.0 as u16) {
+                    VK_ESCAPE if self.sorting.get() => self.stop_sorting(),
+                    VK_ESCAPE => self.close(),
+                    VK_TAB => self.step_focus(if sys::key(VK_SHIFT) { -1 } else { 1 }),
+                    VK_RIGHT => self.step_focus(1),
+                    VK_LEFT => self.step_focus(-1),
+                    VK_DOWN => self.step_focus(columns.max(2)),
+                    VK_UP => self.step_focus(-columns.max(2)),
+                    VK_RETURN | VK_SPACE if !self.sorting.get() => {
+                        let id = self.tiles.borrow().get(self.focus.get()).map(|t| t.entry.id);
+                        if let Some(id) = id {
+                            self.launch(id);
+                        }
+                    }
+                    _ => return None,
+                }
+            }
+            WM_CLOSE => self.close(),
+            _ => return None,
+        }
+        Some(LRESULT(0))
+    }
+}
+struct Zone(Weak<Flyout>);
+impl DropZone for Zone {
+    fn over(&self, data: &IDataObject, _: i32, _: i32) -> u32 {
+        self.0.upgrade().map_or(0, |f| app().drop_effect(data, f.group))
+    }
+    fn dropped(&self, data: &IDataObject, _: i32, _: i32) {
+        let Some(f) = self.0.upgrade() else { return };
+        let (x, y) = f.point();
+        let index = if let Part::Tile(i) = f.hit(x, y) { Some(i) } else { None };
+        app().receive_drop(f.group, data, false, index);
+        let f = f.clone();
+        run::post(move || f.refresh());
+    }
+}

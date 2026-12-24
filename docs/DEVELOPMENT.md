@@ -1,0 +1,56 @@
+# Aufbau und Entwicklung
+
+## Bauen und testen
+
+Voraussetzungen: Windows 11 x64, PowerShell 7, Rust mit der Toolchain `stable-x86_64-pc-windows-gnullvm` und [llvm-mingw](https://github.com/mstorsjo/llvm-mingw) (UCRT, x86_64) im `PATH`. Daraus kommen Linker, `windres` und `llvm-objdump`. Gebaut wurde mit Rust 1.100.1; andere Toolchains sind nicht geprüft.
+
+```powershell
+cargo test --locked
+.\Build.ps1
+```
+
+`Build.ps1` lässt die Tests laufen, baut die EXE ohne Pfade des Bau-PCs, prüft, dass sie nur Windows-Bibliotheken braucht, sammelt die Lizenztexte und packt die portable ZIP nach `artifacts`.
+
+Der Selbsttest bedient die echte App in eigenen Fenstern. Er braucht einen interaktiven Desktop, an dem gerade niemand arbeitet, und nutzt nur den angegebenen Ordner samt Ersatz-Desktop darin:
+
+```powershell
+.\target\release\DesktopBubbles.exe --smoke-test --data-dir "$env:TEMP\DesktopBubbles-Test"
+```
+
+Was geprüft ist und was nicht, steht in [TESTS.md](TESTS.md), der Installer in [INSTALLER.md](INSTALLER.md).
+
+## Aufbau
+
+| Ordner | Aufgabe |
+| --- | --- |
+| `src/core` | Gruppen, Einstellungen, Farben, Geometrie, Bewegung, Sprache; ohne Windows-Fenster |
+| `src/infra` | `groups.json` lesen und schreiben, Verknüpfungen sichern und zurückgeben, Sicherungen, Autostart |
+| `src/win` | Windows: Zeichnen, Glas, Ziehen und Ablegen, Shell, Desktop, Bedienungshilfen, Update-Suche |
+| `src/ui` | Miniatur, Ordner, Verwaltung, Farbauswahl, Menüs, Infobereich |
+| `src/app.rs`, `src/start.rs` | Zusammenspiel, Start und Startschalter; `VERSION` steht in `app.rs` |
+| `src/smoke.rs` | Selbsttest der laufenden App |
+| `tests` | Automatische Tests für Datenformat, Farben, Geometrie und Verknüpfungen |
+| `tools` | Installer, Installer-Test, Versionsnummer, Release-Dateien |
+
+Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniaturen gehören dem Desktop, liegen hinter normalen Fenstern und nehmen keinen Fokus. Gezeichnet wird mit Direct2D in durchscheinende Ebenenfenster, nur bei Änderungen und während einer Bewegung.
+
+## Regeln
+
+- Neue Arbeit immer mit eigenem `--data-dir` testen. Der echte Desktop ist keine Testumgebung.
+- Erst eigene Kopie und gespeicherter Verweis, dann Inhaltsprüfung, dann das Original entfernen. Oberflächen löschen keine Desktop-Dateien selbst. [Verknüpfungen](SHORTCUTS.md)
+- `groups.json` hat Schema 6. Unbekannte Versionen ablehnen, Umstellungen mit Testdaten prüfen, Sicherungen erhalten.
+- Kein dauernd laufender Timer, keine Hooks, keine Eingriffe in den Explorer, nichts dauerhaft im Vordergrund.
+- Namen für Bildschirmleser erhalten, hohen Kontrast und reduzierte Bewegung beachten.
+- Automatische Tests starten keine Programme des Nutzers und ändern weder Autostart noch echte Verknüpfungen.
+- Installeränderungen mit `tools/Test-Installer.ps1` in einer frisch gebauten Fixture prüfen.
+- Nur verbreitete Pakete verwenden, `Cargo.lock` mit einchecken.
+
+## Pakete
+
+| Paket | Lizenz |
+| --- | --- |
+| `windows`, `windows-core`, `windows-numerics` | MIT oder Apache-2.0 |
+| `serde_json`, `sha2`, `flate2` | MIT oder Apache-2.0 |
+| `zip` | MIT |
+
+Die mitgezogenen Pakete stehen fast alle ebenfalls unter MIT oder Apache-2.0, zum Teil wahlweise auch unter 0BSD, Zlib oder Unlicense. Abweichend: `constant_time_eq` (CC0-1.0, MIT-0 oder Apache-2.0) und das nur beim Bauen genutzte `unicode-ident` (zusätzlich Unicode-3.0).

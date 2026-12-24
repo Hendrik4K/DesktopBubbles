@@ -1,0 +1,7 @@
+/target/
+/artifacts/
+/.tools/
+/.vs/
+*.user
+*.pdb
+data/
