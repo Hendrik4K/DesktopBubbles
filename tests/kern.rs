@@ -485,3 +485,36 @@ fn echte_konfiguration_bleibt_bytegleich() {
     let state = store::read(&path).unwrap();
     assert!(json::write_state(&state).into_bytes() == original, "Abweichung beim Zurückschreiben");
 }
+
+/// Führt den Löschbefehl wirklich aus, ohne Adminrechte und nur in einem eigenen Ordner.
+#[test]
+fn doppelte_mit_anfuehrungszeichen_im_namen_loeschen() {
+    use desktopbubbles::duplicates::removal_arguments;
+    use std::os::windows::process::CommandExt;
+    let dir = std::env::temp_dir().join(format!("DesktopBubbles-zeichen-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut names = vec!["Normal.lnk".to_string(), "[a] $env b`c.lnk".into()];
+    for q in ['\'', '\u{2018}', '\u{2019}', '\u{201A}', '\u{201B}'] {
+        names.push(format!("Baldur{q}s Gate.lnk"));
+        names.push(format!("A{q}{q}B{q}.lnk"));
+        // Der Rest des Namens darf nie als Befehl laufen.
+        names.push(format!("x{q};New-Item FREMD;{q}.lnk"));
+        names.push(format!("x{q};New-Item FREMD;#.lnk"));
+    }
+    let paths: Vec<String> = names.iter().map(|n| dir.join(n).to_string_lossy().into_owned()).collect();
+    for p in &paths {
+        std::fs::write(p, "x").unwrap();
+    }
+    std::fs::write(dir.join("Bleibt.lnk"), "x").unwrap();
+    let list: Vec<&str> = paths.iter().map(String::as_str).collect();
+    // Erst jede Datei für sich, zuletzt der Rest gemeinsam
+    let run = |list: &[&str]| std::process::Command::new("powershell.exe").current_dir(&dir).raw_arg(removal_arguments(list)).output().unwrap();
+    let (single, rest): (Vec<&str>, Vec<&str>) = list.iter().partition(|p| p.contains('#'));
+    for p in single {
+        assert!(run(&[p]).status.success(), "{p}");
+    }
+    let done = run(&rest);
+    let left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    assert!(done.status.success() && left == ["Bleibt.lnk"], "{left:?} {}", String::from_utf8_lossy(&done.stderr));
+    std::fs::remove_dir_all(&dir).unwrap();
+}

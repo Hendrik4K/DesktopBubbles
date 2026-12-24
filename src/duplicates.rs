@@ -1,6 +1,6 @@
 //! Verknüpfungen, die Updates neu auf den Desktop legen, obwohl das Programm schon in einer Bubble ist.
 use crate::app::app;
-use crate::core::text::{eq_ic, file_name, full_path, fully_qualified, stem, upper};
+use crate::core::text::{eq_ic, file_name, full_path, fully_qualified, powershell_literal, stem, upper};
 use crate::infra::manager::At;
 use crate::infra::{files, log};
 use crate::win::{desktop, run};
@@ -27,6 +27,11 @@ fn links(folder: &str) -> Vec<String> {
 }
 fn key(path: &str) -> Option<String> {
     run::quiet(|| desktop::identity(path)).map(|k| upper(&k))
+}
+/// Aufruf für powershell.exe, der genau diese Dateien löscht
+pub fn removal_arguments(paths: &[&str]) -> String {
+    let list: Vec<String> = paths.iter().map(|p| powershell_literal(p)).collect();
+    format!("-NoProfile -NonInteractive -Command \"Remove-Item -LiteralPath {} -Force\"", list.join(","))
 }
 impl Duplicates {
     pub fn new(personal: String, public: String) -> Rc<Self> {

@@ -3,7 +3,7 @@ use crate::core::loc::{self, t};
 use crate::core::targets::{self, is_managed};
 use crate::core::text::{combine, eq_ic, extension, stem};
 use crate::core::{AppEntry, BubbleGroup, BubbleState, Fault, Guid, Res};
-use crate::duplicates::Duplicates;
+use crate::duplicates::{Duplicates, removal_arguments};
 use crate::infra::manager::{At, ShortcutManager};
 use crate::infra::vault::ShortcutVault;
 use crate::infra::{bundle, files, log, store};
@@ -24,7 +24,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const VERSION: &str = "26.12.24";
+pub const VERSION: &str = "26.12.24.2";
 pub const REPOSITORY: &str = "https://github.com/Hendrik4K/DesktopBubbles";
 const NONE: u32 = 0;
 const COPY: u32 = 1;
@@ -781,8 +781,8 @@ impl App {
         if !sys::ask(&text, &t("Doppelte Verknüpfungen", "Duplicate shortcuts"), false) {
             return;
         }
-        let paths: Vec<String> = found.iter().map(|(p, _)| format!("'{}'", p.replace('\'', "''"))).collect();
-        let command = format!("-NoProfile -NonInteractive -Command \"Remove-Item -LiteralPath {} -Force\"", paths.join(","));
+        let paths: Vec<&str> = found.iter().map(|(p, _)| p.as_str()).collect();
+        let command = removal_arguments(&paths);
         if run::native(|| shell::run_elevated("powershell.exe", &command)).is_err() {
             return; // Rückfrage abgelehnt
         }

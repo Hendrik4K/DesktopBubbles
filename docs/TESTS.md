@@ -82,7 +82,7 @@ Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen
 | Rückgabe auf den Desktop, nie überschreiben | ✔ | T, S |
 | Beim Beenden zurücklegen, beim Start wieder abholen, Position merken | ✔ | T; P: am echten Desktop, ausgelöst durch den Installer |
 | Neu angelegte Verknüpfungen von Updates wieder einsammeln | ✔ | S |
-| Doppelte vom öffentlichen Desktop entfernen | ○ | braucht eine Adminabfrage |
+| Doppelte vom öffentlichen Desktop entfernen | ○ | Löschbefehl geprüft (T), auch mit Sonderzeichen im Namen; die Adminabfrage selbst nicht |
 | Kopiermodus (Original bleibt liegen) | ✔ | T |
 
 ## 6. Verwaltung
@@ -120,8 +120,8 @@ Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen
 | Endcodes 0 bis 4 | ✔ | P; dabei Fehler beim Beenden gefunden und behoben |
 | Nur eine Instanz, zweiter Start öffnet die Verwaltung | ✔ | P |
 | Sauber beenden, wenn der Installer es verlangt | ✔ | P |
-| Mit Windows starten | ○ | Befehl geprüft (T), Eintrag nicht gesetzt |
-| Abmelden von Windows | △ | legt die Verknüpfungen erst beim endgültigen Abmelden zurück; Meldung simuliert, kein echtes Abmelden |
+| Mit Windows starten | ✔ | T; P: echter Neustart des PCs. Ein- und Ausschalten in den Einstellungen dabei nicht bedient |
+| Abmelden von Windows | △ | legt die Verknüpfungen erst beim endgültigen Abmelden zurück; P: echtes Herunterfahren, danach alle wieder in ihren Bubbles |
 | Diagnosebericht | △ | nennt „Rust …“ statt .NET, Wert für .NET-Speicher ist 0 |
 | Installer | ✔ | P: Testordner (Installieren, Update auch von der C#-Version, Entfernen) und echtes Update ohne Fenster; sichtbare Seiten ○ |
 

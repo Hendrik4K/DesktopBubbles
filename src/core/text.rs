@@ -10,6 +10,18 @@ pub fn from_wide(buffer: &[u16]) -> String {
     let end = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
     String::from_utf16_lossy(&buffer[..end])
 }
+/// Text als wörtliche PowerShell-Zeichenkette. PowerShell beendet sie auch bei den typografischen
+/// Zeichen U+2018 bis U+201B, deshalb werden alle fünf verdoppelt.
+pub fn powershell_literal(s: &str) -> String {
+    let mut out = String::from("'");
+    for c in s.chars() {
+        if matches!(c, '\'' | '\u{2018}'..='\u{201B}') {
+            out.push(c);
+        }
+        out.push(c);
+    }
+    out + "'"
+}
 /// StringComparison.OrdinalIgnoreCase
 pub fn eq_ic(a: &str, b: &str) -> bool {
     if a == b {
