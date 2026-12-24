@@ -64,6 +64,8 @@ struct Menu {
     over: Cell<bool>,
     armed: Cell<bool>,
     hint: Cell<u64>,
+    /// Letzte Mausposition. Windows meldet Bewegungen auch bei ruhender Maus, etwa wenn ein Fenster aufgeht.
+    seen: Cell<(i32, i32)>,
 }
 thread_local! {
     static OPEN: Cell<u32> = const { Cell::new(0) };
@@ -347,6 +349,10 @@ impl Window for Menu {
             },
             WM_MOUSEMOVE => {
                 let (x, y) = sys::cursor();
+                // Ohne echte Bewegung bleibt die Auswahl der Tastatur stehen.
+                if self.seen.replace((x, y)) == (x, y) {
+                    return Some(LRESULT(0));
+                }
                 match self.hit(x as f64, y as f64) {
                     Some((level, row)) => self.choose(level, row, false),
                     None => {
@@ -417,7 +423,7 @@ pub fn show_at(items: Vec<Item>, x: f64, y: f64) {
     tip::hide();
     OPEN.with(|o| o.set(o.get() + 1));
     let before = unsafe { GetForegroundWindow() };
-    let menu = Rc::new(Menu { items: RefCell::new(items), levels: RefCell::default(), scale: sys::monitor_scale(&sys::monitor_at(x, y)), fade: Cell::new(Tween::still(1.)), picked: RefCell::default(), over: Cell::new(false), armed: Cell::new(false), hint: Cell::new(0) });
+    let menu = Rc::new(Menu { items: RefCell::new(items), levels: RefCell::default(), scale: sys::monitor_scale(&sys::monitor_at(x, y)), fade: Cell::new(Tween::still(1.)), picked: RefCell::default(), over: Cell::new(false), armed: Cell::new(false), hint: Cell::new(0), seen: Cell::new(sys::cursor()) });
     CURRENT.with(|c| *c.borrow_mut() = Some(Rc::downgrade(&menu)));
     menu.open_level(vec![], x, y, None);
     let root = menu.levels.borrow()[0].window;

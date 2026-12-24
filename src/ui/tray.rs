@@ -103,7 +103,7 @@ impl Letters {
 
 // ---------------------------------------------------------------- Menü
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Row {
+pub enum Row {
     Head,
     Settings,
     Repository,
@@ -120,7 +120,9 @@ struct Line {
 pub struct Menu {
     pub window: Cell<HWND>,
     scale: f64,
-    hover: Cell<Option<Row>>,
+    pub hover: Cell<Option<Row>>,
+    /// Letzte Mausposition, siehe menu.rs
+    seen: Cell<(i32, i32)>,
     pressed: Cell<Option<Row>>,
     pub button: Cell<bool>,
     pub over: Cell<bool>,
@@ -151,6 +153,7 @@ impl Menu {
             window: Cell::default(),
             scale,
             hover: Cell::new(None),
+            seen: Cell::new(sys::cursor()),
             pressed: Cell::new(None),
             button: Cell::new(false),
             over: Cell::new(false),
@@ -417,7 +420,12 @@ impl Window for Menu {
                 let _ = EndPaint(h, &p);
             },
             WM_ERASEBKGND => return Some(LRESULT(1)),
-            WM_MOUSEMOVE => self.hover(self.at().map(|a| a.0)),
+            WM_MOUSEMOVE => {
+                let now = sys::cursor();
+                if self.seen.replace(now) != now {
+                    self.hover(self.at().map(|a| a.0));
+                }
+            }
             WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_LBUTTONDBLCLK => match self.at() {
                 Some((row, x, y)) => {
                     self.pressed.set(Some(row));

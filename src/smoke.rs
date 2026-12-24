@@ -278,6 +278,15 @@ fn tray_menu(r: &Report) -> Res<()> {
     m.over.set(false);
     press(60., 26.);
     r.check("Tray: Klick auf die Versionszeile sucht weiter nach Updates", m.opened.borrow().is_none() && m.searches.get() == 1 && !m.button.get(), format!("Suche={}", m.searches.get()));
+    // Windows meldet Mausbewegungen auch bei ruhender Maus; die Auswahl der Tastatur muss das überstehen.
+    mouse(h, WM_MOUSEMOVE, b.x + 60., b.y + 26.);
+    let first = m.hover.get();
+    key(h, VK_DOWN);
+    let second = m.hover.get();
+    mouse(h, WM_MOUSEMOVE, b.x + 60., b.y + 26.);
+    let kept = second != first && m.hover.get() == second;
+    mouse(h, WM_MOUSEMOVE, b.x + 62., b.y + 26.);
+    r.check("Tray: Auswahl der Tastatur bleibt bei ruhender Maus, echte Bewegung übernimmt", kept && m.hover.get() == first, "");
     m.page.borrow_mut().take();
     m.checking.set(false);
     sys::pretend_cursor(None);
@@ -1244,6 +1253,8 @@ fn menus(r: &Report, a: &App) -> Res<()> {
     let b = bubble(0);
     let done = Rc::new(Cell::new((false, 0)));
     let flag = done.clone();
+    let rest = Rc::new(Cell::new((0, 0)));
+    let after = rest.clone();
     run::after(500., move || {
         flag.set((menu::is_open(), menu::windows().len()));
         if let Some(h) = menu::windows().first() {
@@ -1257,6 +1268,14 @@ fn menus(r: &Report, a: &App) -> Res<()> {
             for (i, p) in menu::pictures().iter().enumerate() {
                 let _ = save(p, &format!("menu-{i}.png"));
             }
+            // Ruhende Maus: Untermenü bleibt offen. Echte Bewegung auf einen anderen Eintrag: Untermenü schließt.
+            if let Some(h) = menu::windows().first().copied() {
+                let (at, b) = (sys::cursor(), sys::bounds(h));
+                mouse(h, WM_MOUSEMOVE, at.0 as f64, at.1 as f64);
+                let still = menu::windows().len();
+                mouse(h, WM_MOUSEMOVE, b.x + 40., b.y + 14.);
+                after.set((still, menu::windows().len()));
+            }
             menu::dismiss();
         });
     });
@@ -1265,6 +1284,7 @@ fn menus(r: &Report, a: &App) -> Res<()> {
     menu::show(crate::ui::bubble::actions(one, true));
     sys::pretend_cursor(None);
     r.check("Miniaturmenü öffnet, klappt das Untermenü auf und schließt", done.get() == (true, 2) && !menu::is_open(), format!("{:?}", done.get()));
+    r.check("Untermenü bleibt bei ruhender Maus offen und schließt bei echter Bewegung", rest.get() == (2, 1), format!("{:?}", rest.get()));
     Ok(())
 }
 fn storage(r: &Report, a: &App) -> Res<()> {

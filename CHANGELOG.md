@@ -3,6 +3,7 @@
 ## 26.12.24.2 · 24.12.2026
 
 - Doppelte Verknüpfungen vom öffentlichen Desktop entfernen klappt jetzt auch, wenn ein Name ein geschwungenes Apostroph enthält. Bisher scheiterte der Vorgang dann, und ein gezielt gewählter Dateiname hätte als Befehl mit Adminrechten laufen können.
+- Mit der Tastatur geöffnete Untermenüs bleiben offen, wenn die Maus stillsteht. Bisher konnten sie sich von selbst wieder schließen, weil Windows auch bei ruhender Maus Bewegungen meldet.
 
 ## 26.12.24 · 24.12.2026
 
