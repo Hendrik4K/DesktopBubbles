@@ -4,7 +4,7 @@
 
 **Ordner wie am iPhone, für Windows. Im Liquid-Glass-Style von iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.24.2"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.25"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
 <p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: Photoshop-Verknüpfung in eine Bubble ziehen, Ordner öffnen, Symbole tauschen und wieder schließen"></p>
 
@@ -128,7 +128,7 @@ Vorschau, portable und installierte Version können verschiedene Datenordner hab
 **So funktioniert's**
 
 - Geschrieben in Rust, direkt auf Windows-Schnittstellen (Win32, Direct2D), ohne .NET und ohne Browser-Runtime. Bis Version 26.12.05.3 war es C# mit WPF. Die Rust-Version braucht im Vergleich etwa ein Viertel des Arbeitsspeichers. Die Bubbles sind eigene kleine Fenster, die dem Desktop gehören, keine Explorer-Icons. Keine Hooks, keine Explorer-Patches, nichts, was immer im Vordergrund klebt.
-- **Glas-Effekte:** Für Liquid Glass und Milchglas nimmt die App beim Öffnen einen kleinen Ausschnitt des Bildschirms hinter dem Ordner auf und verarbeitet ihn im Arbeitsspeicher. Die Stelle unter der eigenen Miniatur füllt sie mit dem Desktopbild, das Windows ohne die Bubbles liefert. So bleibt die Miniatur auch in Bildschirmaufnahmen wie OBS durchgehend sichtbar.
+- **Glas-Effekte:** Für Liquid Glass und Milchglas nimmt die App beim Öffnen einen kleinen Ausschnitt des Bildschirms hinter dem Ordner auf und verarbeitet ihn im Arbeitsspeicher. Die Stelle unter der eigenen Miniatur füllt sie mit dem Desktopbild, das Windows ohne die Bubbles liefert. So bleibt die Miniatur auch in Bildschirmaufnahmen wie OBS durchgehend sichtbar. Geschlossene Bubbles spiegeln allein dieses Desktopbild; die App erneuert es nur nach einem Anlass, etwa dem Start oder einem neuen Hintergrundbild.
 - **Messleiste:** misst nur den eigenen Prozess und nur, solange du sie laufen lässt. Methodik: [Leistung](docs/PERFORMANCE.md).
 
 **Sicherheit und Privatsphäre**

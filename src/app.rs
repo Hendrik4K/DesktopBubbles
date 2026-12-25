@@ -24,7 +24,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const VERSION: &str = "26.12.24.2";
+pub const VERSION: &str = "26.12.25";
 pub const REPOSITORY: &str = "https://github.com/Hendrik4K/DesktopBubbles";
 const NONE: u32 = 0;
 const COPY: u32 = 1;
@@ -63,6 +63,7 @@ pub struct App {
     save_timer: Cell<u64>,
     recovery_timer: Cell<u64>,
     recovery_attempts: Cell<u32>,
+    desktop_timer: Cell<u64>,
 }
 thread_local! {
     static APP: OnceCell<Rc<App>> = const { OnceCell::new() };
@@ -72,6 +73,15 @@ pub fn app() -> Rc<App> {
 }
 pub fn running() -> bool {
     APP.with(|a| a.get().is_some())
+}
+/// Pausen in Millisekunden zwischen den Blicken auf den Desktop nach einem Anlass. Explorer nimmt Symbole
+/// verzögert vom Bild, und ein neuer Hintergrund blendet ein; danach ist Ruhe bis zum nächsten Anlass.
+const LOOKS: [f64; 5] = [250., 1000., 3000., 10000., 30000.];
+/// Ein neues Desktopbild liegt vor.
+pub fn desktop_seen() {
+    if running() && !app().exiting() {
+        app().bubbles().iter().for_each(Bubble::desktop_seen);
+    }
 }
 
 impl App {
@@ -114,6 +124,7 @@ impl App {
             save_timer: Cell::new(0),
             recovery_timer: Cell::new(0),
             recovery_attempts: Cell::new(0),
+            desktop_timer: Cell::new(0),
         });
         APP.with(|x| {
             let _ = x.set(a.clone());
@@ -172,7 +183,7 @@ impl App {
     pub fn rebuild(&self) {
         self.rebuild_as(false)
     }
-    fn rebuild_as(&self, invisible: bool) {
+    pub fn rebuild_as(&self, invisible: bool) {
         self.close_flyout();
         let old = std::mem::take(&mut *self.bubbles.borrow_mut());
         for b in old {
@@ -270,8 +281,31 @@ impl App {
             a.rebuild();
         }));
     }
+    /// Der Desktop unter den Bubbles hat sich geändert oder könnte es: ein paar Mal nachsehen.
+    pub fn desktop_changed(&self) {
+        self.look_at_desktop(0);
+    }
+    fn look_at_desktop(&self, step: usize) {
+        run::cancel(self.desktop_timer.replace(0));
+        let Some(pause) = LOOKS.get(step) else { return };
+        self.desktop_timer.set(run::after(*pause, move || {
+            let a = app();
+            a.desktop_timer.set(0);
+            if a.exiting() {
+                return;
+            }
+            let glass = {
+                let s = a.state.borrow();
+                s.settings.liquid_glass || s.settings.frosted()
+            };
+            if glass {
+                backdrop::refresh();
+            }
+            a.look_at_desktop(step + 1);
+        }));
+    }
     pub fn preferences_changed(&self) {
-        backdrop::invalidate();
+        self.desktop_changed();
         look::apply(&self.state.borrow().settings, None, None);
         self.schedule_recovery();
         if let Some(s) = self.settings() {
@@ -808,6 +842,7 @@ impl App {
         self.flush();
         run::cancel(self.save_timer.replace(0));
         run::cancel(self.recovery_timer.replace(0));
+        run::cancel(self.desktop_timer.replace(0));
         self.duplicates.borrow_mut().take(); // Geparktes nicht gleich wieder einsammeln
         if self.park.replace(false) {
             self.park_shortcuts();

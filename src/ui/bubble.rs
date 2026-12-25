@@ -12,6 +12,7 @@ use crate::win::drag::{self, DropZone};
 use crate::win::gfx::{Align, Canvas, Font, Icon, Paint, Pixels, Rect, Rgba, Surface, Text, WHITE};
 use crate::win::run::{self, Window};
 use crate::win::{glass, shell, sys};
+use std::hash::Hasher;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
@@ -113,6 +114,8 @@ pub struct Bubble {
     live: Cell<bool>,
     cover: RefCell<Option<Cover>>,
     frame: Cell<f64>,
+    /// Prüfsumme des Desktops, den die Linse zeigt
+    shown: Cell<u64>,
     pub samples: Cell<u32>,
     parked: Cell<bool>,
     rescue: Cell<u64>,
@@ -141,6 +144,7 @@ impl Bubble {
             live: Cell::new(false),
             cover: RefCell::default(),
             frame: Cell::new(0.),
+            shown: Cell::new(0),
             samples: Cell::new(0),
             parked: Cell::new(false),
             rescue: Cell::new(0),
@@ -422,7 +426,14 @@ impl Bubble {
             return self.schedule(800.);
         }
         let bounds = self.tile_bounds();
-        if self.expanded.get() || bounds.width < 4. || self.covered(bounds) {
+        if self.expanded.get() || bounds.width < 4. {
+            return self.schedule(4000.);
+        }
+        if let Some(sample) = backdrop::fetch_desktop(bounds) {
+            return self.refract(bounds, &sample);
+        }
+        // Ohne Desktopbild von Explorer bleibt der sichtbare Bildschirm.
+        if self.covered(bounds) {
             return self.schedule(4000.);
         }
         self.sampling.set(true);
@@ -446,7 +457,17 @@ impl Bubble {
         });
     }
     fn render_lens(&self, bounds: PixelRect) {
-        let Some(sample) = backdrop::capture(bounds) else { return };
+        if let Some(sample) = backdrop::desktop(bounds).or_else(|| backdrop::capture(bounds)) {
+            self.refract(bounds, &sample);
+        }
+    }
+    /// Ein neues Desktopbild liegt vor: Die Linse rechnet nur neu, wenn sich ihre Stelle geändert hat.
+    pub fn desktop_seen(self: &Rc<Self>) {
+        if !self.busy() && backdrop::desktop(self.tile_bounds()).is_some_and(|s| checksum(&s.pixels) != self.shown.get()) {
+            self.schedule(0.);
+        }
+    }
+    fn refract(&self, bounds: PixelRect, sample: &backdrop::Sample) {
         let options = {
             let a = app();
             let state = a.state.borrow();
@@ -458,6 +479,7 @@ impl Bubble {
         let b = glass::prepare(&sample.pixels, options.scale, sample.x as f64, sample.y as f64);
         let (x, y) = (bounds.x.round_ties_even() - b.x, bounds.y.round_ties_even() - b.y);
         *self.lens.borrow_mut() = Some(glass::render(&b, x, y, bounds.width.ceil() as usize, bounds.height.ceil() as usize, &options, 1.));
+        self.shown.set(checksum(&sample.pixels));
         self.samples.set(self.samples.get() + 1);
         self.paint();
     }
@@ -500,6 +522,11 @@ impl Bubble {
         }
         moved
     }
+}
+fn checksum(p: &Pixels) -> u64 {
+    let mut h = std::hash::DefaultHasher::new();
+    h.write(&p.data);
+    h.finish()
 }
 /// Für Bildschirmleser ein Fenster mit dem Namen der Gruppe, wie im Original
 impl Source for Bubble {

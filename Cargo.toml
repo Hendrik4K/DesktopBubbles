@@ -1,6 +1,6 @@
 [package]
 name = "desktopbubbles"
-version = "26.12.24"
+version = "26.12.25"
 edition = "2024"
 description = "DesktopBubbles: App-Ordner für den Windows-Desktop"
 license = "MIT"

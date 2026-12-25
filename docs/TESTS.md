@@ -11,7 +11,7 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 | △ | gebaut, verhält sich etwas anders als das Original |
 | ✗ | fehlt |
 
-**Belege:** S = Selbsttest der laufenden App (245 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
+**Belege:** S = Selbsttest der laufenden App (254 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kamen nicht zum Einsatz.
 
 ## 1. Bubbles auf dem Desktop
@@ -51,6 +51,7 @@ Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen
 | Funktion | Stand | Beleg / Anmerkung |
 |---|---|---|
 | Klar und Matt | ✔ | S, B |
+| Spiegelung stehender Bubbles folgt dem Desktop: Start, Hintergrundbild, Auflösung, Aufwachen, Dateien auf dem Desktop | ✔ | T mit vorgegebenem Desktopbild und simulierten Windows-Meldungen; echter Wechsel und echter Ruhezustand nicht geprüft |
 | Liquid Glass mit Stärke, bricht den echten Hintergrund | ✔ | S; Bildvergleich nur auf schwarzem Hintergrundbild möglich |
 | Milchglas | ✔ | S |
 | Farbe je Bubble oder für alle, Farbkreis, Sättigung, Helligkeit, Deckkraft, HEX | ✔ | S, B |

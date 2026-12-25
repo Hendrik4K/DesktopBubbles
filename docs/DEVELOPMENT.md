@@ -39,6 +39,7 @@ Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniatur
 - Neue Arbeit immer mit eigenem `--data-dir` testen. Der echte Desktop ist keine Testumgebung.
 - Erst eigene Kopie und gespeicherter Verweis, dann Inhaltsprüfung, dann das Original entfernen. Oberflächen löschen keine Desktop-Dateien selbst. [Verknüpfungen](SHORTCUTS.md)
 - `groups.json` hat Schema 6. Unbekannte Versionen ablehnen, Umstellungen mit Testdaten prüfen, Sicherungen erhalten.
+- Die Glasfläche geschlossener Bubbles kommt aus dem Desktopbild in `src/win/backdrop.rs`. Wer etwas ergänzt, das den Desktop verändert, ruft `App::desktop_changed` auf.
 - Kein dauernd laufender Timer, keine Hooks, keine Eingriffe in den Explorer, nichts dauerhaft im Vordergrund.
 - Namen für Bildschirmleser erhalten, hohen Kontrast und reduzierte Bewegung beachten.
 - Automatische Tests starten keine Programme des Nutzers und ändern weder Autostart noch echte Verknüpfungen.

@@ -8,14 +8,14 @@ use crate::infra::location::{self, DataLocation};
 use crate::infra::{files, log};
 use crate::ui::tray::Tray;
 use crate::win::run::{self, Window};
-use crate::win::{backdrop, desktop, sys};
+use crate::win::{desktop, sys};
 use crate::diagnostics;
 use std::cell::Cell;
 use std::rc::Rc;
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::Ole::{OleInitialize, OleUninitialize};
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::Shell::FOLDERID_LocalAppData;
+use windows::Win32::UI::Shell::{FOLDERID_LocalAppData, FOLDERID_RoamingAppData};
 use windows::Win32::UI::WindowsAndMessaging::*;
 use windows::core::{PCWSTR, w};
 
@@ -31,7 +31,7 @@ impl Window for Listener {
         }
         match message {
             WM_DISPLAYCHANGE => {
-                backdrop::invalidate();
+                app().desktop_changed();
                 run::post(|| app().schedule_recovery());
             }
             WM_SETTINGCHANGE | WM_THEMECHANGED | WM_SYSCOLORCHANGE => {
@@ -45,6 +45,11 @@ impl Window for Listener {
                         }
                     });
                 }
+            }
+            // Während der Ruhe kann der Hintergrund gewechselt haben.
+            WM_POWERBROADCAST if wp.0 as u32 == PBT_APMRESUMEAUTOMATIC => {
+                app().desktop_changed();
+                return Some(LRESULT(1));
             }
             WM_QUERYENDSESSION => {
                 app().session_ending.set(true);
@@ -64,6 +69,7 @@ impl Window for Listener {
                 if let Some(t) = tray {
                     t.add();
                 }
+                app().desktop_changed();
                 run::post(|| app().schedule_recovery());
             }
             m if m == self.show => run::post(|| app().show_settings()),
@@ -75,6 +81,12 @@ impl Window for Listener {
         }
         Some(LRESULT(0))
     }
+}
+/// Nachrichtenfenster für andere Instanzen, den Installer und Meldungen von Windows
+pub fn listen(title: &str) -> HWND {
+    let (show, quit, taskbar) = (register(w!("DesktopBubbles.ShowSettings")), register(w!("DesktopBubbles.Quit")), register(w!("TaskbarCreated")));
+    app().desktop_changed();
+    run::window(Rc::new(Listener { show, quit, taskbar }), title, WS_POPUP, WINDOW_EX_STYLE(0), (0, 0, 0, 0), None)
 }
 fn register(name: PCWSTR) -> u32 {
     unsafe { RegisterWindowMessageW(name) }
@@ -148,9 +160,9 @@ fn launch(args: &[String], code: &Rc<Cell<i32>>) -> Res<()> {
     let taken = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
     let _mutex = Mutex(mutex?);
     let title = format!("DesktopBubbles.Message.{id}");
-    let (show, quit) = (register(w!("DesktopBubbles.ShowSettings")), register(w!("DesktopBubbles.Quit")));
     if taken {
         let title = wide(&title);
+        let show = register(w!("DesktopBubbles.ShowSettings"));
         unsafe {
             if let Ok(h) = FindWindowW(None, PCWSTR(title.as_ptr())) {
                 let _ = SendNotifyMessageW(h, show, WPARAM(0), LPARAM(0));
@@ -174,9 +186,13 @@ fn launch(args: &[String], code: &Rc<Cell<i32>>) -> Res<()> {
         let d = Duplicates::new(desktop::personal_desktop(), desktop::shared_desktop());
         *a.duplicates.borrow_mut() = Some(d.clone());
         run::post(move || run::post(move || d.start()));
+        // Hier legt Windows das Hintergrundbild ab, auch beim automatischen Wechsel.
+        let themes = combine(&sys::folder(&FOLDERID_RoamingAppData), "Microsoft\\Windows\\Themes");
+        if files::is_dir(&themes) {
+            desktop::watch(themes, true, |_| app().desktop_changed());
+        }
     }
-    run::window(Rc::new(Listener { show, quit, taskbar: register(w!("TaskbarCreated")) }), &title, WS_POPUP, WINDOW_EX_STYLE(0), (0, 0, 0, 0), None);
-    backdrop::refresh();
+    listen(&title);
     *a.tray.borrow_mut() = Some(Tray::new());
     if smoke {
         let failed = combine(&data, "smoke-failure.txt");

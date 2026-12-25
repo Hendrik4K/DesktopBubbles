@@ -1,5 +1,19 @@
 # Änderungen
 
+## 26.12.25 · 25.12.2026
+
+**Deutsch**
+
+- Liquid Glass: Die Spiegelung in den Bubbles bleibt aktuell. Bisher nahm eine Bubble ihren Hintergrund kurz nach dem Start einmal auf und behielt ihn, bis man sie bewegte. Alte Spiegelungen, etwa von einer verschobenen Nachbarbubble, blieben so stehen.
+- Nach dem Start, einem neuen Hintergrundbild, einer Bildschirmumstellung, dem Aufwachen und Änderungen auf dem Desktop sieht die App fünfmal nach und zeichnet nur neu, was sich geändert hat. Danach ist wieder Ruhe.
+- Geschlossene Bubbles spiegeln nur noch den Desktop dahinter, keine Nachbarn und keine fremden Fenster mehr.
+
+**English**
+
+- Liquid Glass: reflections in the bubbles stay up to date. Until now a bubble captured its background once shortly after startup and kept it until you moved it. Old reflections, for example of a neighboring bubble that had been moved, stayed visible.
+- After startup, a new wallpaper, a display change, waking up and changes on the desktop, the app checks five times and only redraws what has changed. Then it is idle again.
+- Closed bubbles now only reflect the desktop behind them, no longer neighboring bubbles or other windows.
+
 ## 26.12.24.2 · 24.12.2026
 
 - Doppelte Verknüpfungen vom öffentlichen Desktop entfernen klappt jetzt auch, wenn ein Name ein geschwungenes Apostroph enthält. Bisher scheiterte der Vorgang dann, und ein gezielt gewählter Dateiname hätte als Befehl mit Adminrechten laufen können.

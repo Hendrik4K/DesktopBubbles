@@ -214,8 +214,9 @@ pub fn place_icons(wanted: &[(String, i32, i32)]) -> (HashSet<String>, HashSet<S
     (placed, settled)
 }
 
-/// Meldet neue oder geänderte Verknüpfungen in einem Ordner auf dem Oberflächenfaden.
-pub fn watch(folder: String, changed: fn()) {
+/// Meldet auf dem Oberflächenfaden, wenn in einem Ordner etwas dazukommt, verschwindet oder den Namen wechselt
+/// (`false`) oder eine Verknüpfung neu oder geändert ist (`true`); mit `every` auch jede andere Änderung.
+pub fn watch(folder: String, every: bool, changed: fn(bool)) {
     let _ = std::thread::Builder::new().name("Desktop".into()).stack_size(128 * 1024).spawn(move || unsafe {
         let path = wide(&folder);
         let handle: HANDLE = match CreateFileW(PCWSTR(path.as_ptr()), FILE_LIST_DIRECTORY.0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, None, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, None) {
@@ -228,20 +229,21 @@ pub fn watch(folder: String, changed: fn()) {
             if ReadDirectoryChangesW(handle, buffer.as_mut_ptr().cast(), 8192, false, FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_LAST_WRITE, Some(&mut size), None, None).is_err() {
                 break;
             }
-            let mut hit = size == 0; // Übergelaufen: lieber einmal zu viel nachsehen
+            let (mut hit, mut moved) = (size == 0, false); // Übergelaufen: lieber einmal zu viel nachsehen
             let bytes = buffer.as_ptr().cast::<u8>();
             let mut at = 0usize;
             while (at as u32) < size {
                 let info = &*bytes.add(at).cast::<FILE_NOTIFY_INFORMATION>();
                 let name = String::from_utf16_lossy(std::slice::from_raw_parts(info.FileName.as_ptr(), info.FileNameLength as usize / 2));
                 hit |= is_link(&name) && info.Action != FILE_ACTION_REMOVED && info.Action != FILE_ACTION_RENAMED_OLD_NAME;
+                moved |= every || info.Action != FILE_ACTION_MODIFIED;
                 if info.NextEntryOffset == 0 {
                     break;
                 }
                 at += info.NextEntryOffset as usize;
             }
-            if hit {
-                run::remote(changed);
+            if hit || moved {
+                run::remote(move || changed(hit));
             }
         }
         let _ = CloseHandle(handle);

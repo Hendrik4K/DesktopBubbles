@@ -7,6 +7,7 @@ use crate::core::PixelRect;
 use crate::infra::log;
 use std::cell::RefCell;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Gdi::*;
@@ -39,9 +40,10 @@ struct Store {
     tiles: Vec<Picture>,
     stamp: Option<Instant>,
     refreshing: bool,
-    dirty: bool,
 }
-static STORE: Mutex<Store> = Mutex::new(Store { full: None, full_until: None, tiles: Vec::new(), stamp: None, refreshing: false, dirty: false });
+static STORE: Mutex<Store> = Mutex::new(Store { full: None, full_until: None, tiles: Vec::new(), stamp: None, refreshing: false });
+static PRETEND: Mutex<Option<Pixels>> = Mutex::new(None);
+static TAKEN: AtomicU32 = AtomicU32::new(0);
 const FRESH: Duration = Duration::from_secs(20);
 const KEEP: Duration = Duration::from_secs(8);
 thread_local! {
@@ -97,7 +99,19 @@ impl Drop for Dib {
     }
 }
 
+/// Prüfläufe geben ein eigenes Bild des ganzen Bildschirms vor; der echte Desktop bleibt, wie er ist.
+pub fn pretend(picture: Option<Pixels>) {
+    *PRETEND.lock().unwrap() = picture;
+}
+/// Zahl der bisher geholten Desktopbilder
+pub fn taken() -> u32 {
+    TAKEN.load(Ordering::Relaxed)
+}
 fn render() -> Option<Picture> {
+    TAKEN.fetch_add(1, Ordering::Relaxed);
+    if let Some(pixels) = PRETEND.lock().unwrap().clone() {
+        return Some(Picture { area: sys::virtual_screen(), pixels });
+    }
     let desktop = unsafe { GetShellWindow() };
     if desktop.is_invalid() {
         return None;
@@ -110,8 +124,10 @@ fn render() -> Option<Picture> {
     let dib = Dib::new(w, h)?;
     unsafe { PrintWindow(desktop, dib.dc, PRINT_WINDOW_FLAGS(2)) }.as_bool().then(|| Picture { area, pixels: dib.pixels() })
 }
+/// Fensterflächen der Miniaturen samt dem Überstand, den ihr Glas nach innen biegt
 fn spots() -> Vec<RECT> {
-    TRACKED.with(|t| t.borrow().iter().map(|h| sys::rect(*h)).collect())
+    let wide = |r: RECT| RECT { left: r.left - BLEED, top: r.top - BLEED, right: r.right + BLEED, bottom: r.bottom + BLEED };
+    TRACKED.with(|t| t.borrow().iter().map(|h| wide(sys::rect(*h))).collect())
 }
 fn accept(next: Option<Picture>, spots: &[RECT]) {
     let mut s = STORE.lock().unwrap();
@@ -128,6 +144,7 @@ pub fn track(h: HWND) {
 pub fn untrack(h: HWND) {
     TRACKED.with(|t| t.borrow_mut().retain(|x| *x != h));
 }
+/// Holt das Desktopbild im Hintergrund und gibt den Miniaturen Bescheid.
 pub fn refresh() {
     {
         let mut s = STORE.lock().unwrap();
@@ -135,18 +152,15 @@ pub fn refresh() {
             return;
         }
         s.refreshing = true;
-        s.dirty = false;
     }
     let spots = spots();
-    let started = std::thread::Builder::new().name("Desktopbild".into()).stack_size(256 * 1024).spawn(move || accept(render(), &spots));
+    let started = std::thread::Builder::new().name("Desktopbild".into()).stack_size(256 * 1024).spawn(move || {
+        accept(render(), &spots);
+        run::remote(crate::app::desktop_seen);
+    });
     if started.is_err() {
         STORE.lock().unwrap().refreshing = false;
     }
-}
-/// Hintergrundbild oder Anordnung geändert
-pub fn invalidate() {
-    STORE.lock().unwrap().dirty = true;
-    refresh();
 }
 fn refresh_now() -> bool {
     let next = render();
@@ -167,7 +181,9 @@ pub fn hold_full() {
     run::after(KEEP.as_secs_f64() * 1000. + 200., || {
         let mut s = STORE.lock().unwrap();
         if s.full_until.is_none_or(|t| t <= Instant::now()) {
-            s.full = None;
+            if let Some(full) = s.full.take() {
+                s.tiles = spots().iter().filter_map(|r| full.cut(*r)).collect();
+            }
             s.full_until = None;
         }
     });
@@ -191,7 +207,7 @@ pub fn without(h: HWND) -> Option<Cover> {
         let s = STORE.lock().unwrap();
         let screen = sys::virtual_screen();
         let visible = overlap(spot, screen).unwrap_or(spot);
-        (s.full.iter().chain(&s.tiles).any(|p| p.holds(&visible)), s.dirty || s.stamp.is_none_or(|t| t.elapsed() > FRESH))
+        (s.full.iter().chain(&s.tiles).any(|p| p.holds(&visible)), s.stamp.is_none_or(|t| t.elapsed() > FRESH))
     };
     if !known {
         if !refresh_now() {
@@ -223,13 +239,29 @@ pub struct Sample {
     pub y: i32,
 }
 pub const BLEED: i32 = 36;
-/// Bildschirmausschnitt samt Überstand; das Glas biegt diese Bildpunkte nach innen.
-pub fn capture(bounds: PixelRect) -> Option<Sample> {
+/// Fläche samt Überstand, den das Glas nach innen biegt; nichts, wenn Windows keine Transparenz will
+fn reach(bounds: PixelRect) -> Option<RECT> {
     if sys::high_contrast() || !sys::transparency() {
         return None;
     }
     let (x, y) = (bounds.x.floor() as i32 - BLEED, bounds.y.floor() as i32 - BLEED);
-    let area = overlap(sys::virtual_screen(), RECT { left: x, top: y, right: x + bounds.width.ceil() as i32 + BLEED * 2, bottom: y + bounds.height.ceil() as i32 + BLEED * 2 })?;
+    overlap(sys::virtual_screen(), RECT { left: x, top: y, right: x + bounds.width.ceil() as i32 + BLEED * 2, bottom: y + bounds.height.ceil() as i32 + BLEED * 2 })
+}
+/// Der reine Desktop an dieser Stelle aus dem vorhandenen Bild: ohne Nachbarn und ohne fremde Fenster
+pub fn desktop(bounds: PixelRect) -> Option<Sample> {
+    let area = reach(bounds)?;
+    let s = STORE.lock().unwrap();
+    let cut = s.full.iter().chain(&s.tiles).find(|p| p.holds(&area))?.cut(area)?;
+    Some(Sample { pixels: cut.pixels, x: area.left, y: area.top })
+}
+/// Wie `desktop`, holt das Bild aber sofort, wenn es die Stelle noch nicht zeigt
+pub fn fetch_desktop(bounds: PixelRect) -> Option<Sample> {
+    reach(bounds)?;
+    desktop(bounds).or_else(|| if refresh_now() { desktop(bounds) } else { None })
+}
+/// Ausschnitt des Bildschirms, wie er gerade zu sehen ist, samt Überstand
+pub fn capture(bounds: PixelRect) -> Option<Sample> {
+    let area = reach(bounds)?;
     let (w, h) = (area.right - area.left, area.bottom - area.top);
     if w as i64 * h as i64 > 4_000_000 {
         return None;

@@ -15,7 +15,11 @@ pub struct Duplicates {
     reported: RefCell<HashSet<String>>,
     settle: Cell<u64>,
 }
-fn changed() {
+fn changed(link: bool) {
+    app().desktop_changed();
+    if !link {
+        return;
+    }
     // Installationsprogramme schreiben in mehreren Schritten: warten, bis Ruhe ist.
     let d = app().duplicates.borrow().clone();
     if let Some(d) = d {
@@ -43,10 +47,10 @@ impl Duplicates {
     }
     pub fn start(&self) {
         if files::is_dir(&self.personal) {
-            desktop::watch(self.personal.clone(), changed);
+            desktop::watch(self.personal.clone(), false, changed);
         }
         if files::is_dir(&self.public) && !eq_ic(&self.public, &self.personal) {
-            desktop::watch(self.public.clone(), changed);
+            desktop::watch(self.public.clone(), false, changed);
         }
         self.scan();
     }
