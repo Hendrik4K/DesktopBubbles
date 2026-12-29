@@ -5,6 +5,7 @@ use desktopbubbles::core::color::ColorValue;
 use desktopbubbles::core::cpu::CpuSeries;
 use desktopbubbles::core::geometry::{self, PixelRect};
 use desktopbubbles::core::model::*;
+use desktopbubbles::core::{Spring, pages};
 use desktopbubbles::core::targets::{self, APPS_PREFIX};
 use desktopbubbles::core::text::{combine, directory, upper};
 use desktopbubbles::core::theme::ThemePalette;
@@ -44,7 +45,7 @@ fn json_rundreise_mit_unicode_und_negativen_koordinaten() {
     let store = StateStore::new(&t.path("r.json"));
     let mut s = sample();
     s.groups[0].custom_icon = Some(t.path("custom.ico"));
-    targets::add(&mut s.groups[0], entry("https://example.com")).unwrap();
+    targets::add(&BubbleSettings::default(), &mut s.groups[0], entry("https://example.com")).unwrap();
     store.save(&mut s).unwrap();
     assert_eq!(store.load().unwrap(), s);
     assert_eq!(s.groups[0].name, "Gaming 🎮");
@@ -136,10 +137,10 @@ fn ziele_pruefen() {
 }
 #[test]
 fn doppelte_ziele_und_sortieren() {
-    let mut g = BubbleGroup::default();
-    assert!(targets::add(&mut g, entry("C:\\Test\\äpp.exe")).unwrap());
-    assert!(!targets::add(&mut g, entry(&upper("C:\\Test\\äpp.exe"))).unwrap());
-    targets::add(&mut g, entry("https://example.com")).unwrap();
+    let (s, mut g) = (BubbleSettings::default(), BubbleGroup::default());
+    assert!(targets::add(&s, &mut g, entry("C:\\Test\\äpp.exe")).unwrap());
+    assert!(!targets::add(&s, &mut g, entry(&upper("C:\\Test\\äpp.exe"))).unwrap());
+    targets::add(&s, &mut g, entry("https://example.com")).unwrap();
     let (a, b) = (g.items[0].id, g.items[1].id);
     targets::move_to(&mut g, a, 1);
     assert!(g.items[1].id == a);
@@ -357,8 +358,90 @@ fn ordnergeometrie() {
     let f = |s: &BubbleSettings, n| (geometry::folder(s, n).width, geometry::folder(s, n).height);
     assert!(f(&s, 4) == (396., 278.) && f(&s, 7).1 == 394. && f(&s, 0).1 == 278.);
     s.tile_size = 160.;
-    assert!(f(&s, 7) == (528., 526.) && f(&s, 300).1 == 640.);
+    assert!(f(&s, 7) == (528., 526.) && f(&s, 10) == (528., 526.) && f(&s, 300) == (528., 526.));
     assert!(geometry::radius(25., 76., 76.) == 19. && geometry::radius(25., 400., 300.) == 75. && geometry::radius(100., 400., 300.) == 150.);
+}
+#[test]
+fn seiten_und_grenze() {
+    let s = |columns, extra_pages| BubbleSettings { columns, extra_pages, ..Default::default() };
+    let d = BubbleSettings::default();
+    assert!(d.extra_pages == 3 && pages::size(&d) == 9 && pages::limit(&d) == 36, "Vorgabe: erste Seite plus drei weitere");
+    assert!(pages::limit(&s(3, 0)) == 9 && pages::limit(&s(5, 3)) == 60 && pages::limit(&s(2, 1)) == 12);
+    // Mehr als die Datei aufnimmt, erlaubt keine Einstellung; bis dahin bringt jeder Schritt mehr Platz.
+    for columns in 2..=8 {
+        let most = pages::most_extra(&s(columns, 0));
+        assert!(pages::limit(&s(columns, most)) == 300 && pages::limit(&s(columns, most - 1)) < 300 && most <= 49, "{columns}");
+    }
+    assert_eq!([0, 1, 9, 10, 18, 19, 36, 37, 300].map(|n| pages::count(n, 9)), [1, 1, 1, 2, 2, 3, 4, 5, 34]);
+}
+#[test]
+fn volle_gruppe_behaelt_alles() {
+    let (s, mut g) = (BubbleSettings { extra_pages: 0, ..Default::default() }, BubbleGroup::default());
+    let web = |i: usize| entry(&format!("https://example.com/{i}"));
+    g.items = (0..40).map(web).collect();
+    assert!(!targets::add(&s, &mut g, web(7)).unwrap(), "Schon enthalten ist kein Fehler");
+    let e = targets::add(&s, &mut g, web(99)).unwrap_err();
+    assert!(e.message.contains('9') && g.items.len() == 40, "{}", e.message);
+    let more = BubbleSettings { extra_pages: 4, ..s };
+    assert!((40..45).all(|i| targets::add(&more, &mut g, web(i)).unwrap()) && targets::add(&more, &mut g, web(45)).is_err());
+}
+#[test]
+fn alte_datei_ohne_seitenzahl() {
+    let t = Temp::new();
+    // Schema 6 wie von 26.12.25 geschrieben: das Feld fehlt, die Gruppe ist länger als vier Seiten.
+    let mut s = sample();
+    s.groups[0].items = (0..300).map(|i| entry(&format!("https://example.com/{i}"))).collect();
+    let mut text = json::write_state(&s);
+    let at = text.find("\"ExtraPages\"").unwrap();
+    let (from, to) = (text[..at].rfind(',').unwrap(), at + text[at..].find(['\r', '\n']).unwrap());
+    text.replace_range(from..to, "");
+    assert!(!text.contains("ExtraPages"));
+    put(&t.path("alt.json"), &text);
+    let store = StateStore::new(&t.path("alt.json"));
+    let mut read = store.load().unwrap();
+    assert!(read.version == 6 && read.settings.extra_pages == 3 && read.groups == s.groups);
+    // Auch nach dem Speichern und mit kleinster Grenze fehlt nichts.
+    read.settings.extra_pages = -5;
+    store.save(&mut read).unwrap();
+    let again = store.load().unwrap();
+    assert!(again.settings.extra_pages == 0 && again.groups[0].items.len() == 300);
+    read.settings.extra_pages = 1000;
+    validate(&mut read).unwrap();
+    assert_eq!(read.settings.extra_pages, 49);
+}
+#[test]
+fn wischen_oder_herausziehen() {
+    use pages::Pull::*;
+    let p = pages::pull;
+    // Eine Seite: wie bisher zieht jede Richtung sofort heraus, auf leerem Glas passiert nichts.
+    assert!(p(5., 5., true, 1) == Wait && p(9., 0., true, 1) == Take && p(0., 9., true, 1) == Take && p(50., 0., false, 1) == Wait);
+    // Mehrere: waagerecht wischt, auch über einem Symbol; senkrecht zieht heraus.
+    for way in [-1., 1.] {
+        assert!(p(way * 7., 0., true, 4) == Wait && p(way * 9., 3., true, 4) == Swipe && p(way * 9., 3., false, 4) == Swipe);
+        assert!(p(3., way * 9., true, 4) == Take && p(3., way * 9., false, 4) == Wait && p(way * 8., 8., true, 4) == Swipe);
+    }
+    let away = |x, y| pages::away(x, y, 396., 394.);
+    assert!(!away(200., 200.) && !away(-60., 200.) && !away(460., 200.) && !away(200., -30.) && !away(200., 420.));
+    assert!(away(-80., 200.) && away(470., 200.) && away(200., -40.) && away(200., 430.));
+}
+#[test]
+fn seite_nach_dem_loslassen() {
+    let l = pages::land;
+    assert!(l(1, 0.2, 0., 4) == 1 && l(1, 0.4, 0., 4) == 2 && l(1, -0.4, 0., 4) == 0, "Weg");
+    assert!(l(1, 0.1, 2., 4) == 2 && l(1, -0.1, -2., 4) == 0 && l(1, 0.5, -2., 4) == 1, "Schwung, und zurückgeschwungen");
+    assert!(l(0, -0.5, -3., 4) == 0 && l(3, 0.5, 3., 4) == 3 && l(0, 0.9, 5., 1) == 0, "An den Enden ist Schluss");
+    let d = |at| pages::drag(at, 4);
+    assert!(d(0.) == 0. && d(1.4) == 1.4 && d(3.) == 3.);
+    assert!(d(-0.5) < 0. && d(-0.5) > -0.3 && d(-1.) < d(-0.5) && d(3.5) > 3. && d(3.5) < 3.3 && d(9.) < 4., "Widerstand");
+}
+#[test]
+fn feder_mit_schwung() {
+    let s = Spring::new(0.4, 0.84);
+    assert!(near(s.left(-0.6, 3., 0.), -0.6) && s.left(-0.6, 0., 1.5).abs() < 1e-3);
+    assert!(near(s.left(-1., 0., 0.13), s.value(0.13) - 1.), "Ohne Anfangsschwung gleich der bekannten Feder");
+    let e = 1e-5;
+    assert!(((s.left(-0.6, 3., e) - s.left(-0.6, 3., 0.)) / e - 3.).abs() < 0.01, "Die Bewegung geht mit der Geschwindigkeit des Zeigers weiter");
+    assert!((1..200).any(|i| s.left(-0.6, 0., i as f64 / 100.) > 0.), "Sie schwingt ein wenig über");
 }
 #[test]
 fn rechenzeit() {
@@ -483,7 +566,14 @@ fn echte_konfiguration_bleibt_bytegleich() {
     let Ok(path) = std::env::var("DB_KOPIE") else { return };
     let original = std::fs::read(&path).unwrap();
     let state = store::read(&path).unwrap();
-    assert!(json::write_state(&state).into_bytes() == original, "Abweichung beim Zurückschreiben");
+    let mut written = json::write_state(&state);
+    // Bis 26.12.25 gab es die Zahl der zusätzlichen Seiten nicht; sie kommt als letztes Feld der Einstellungen dazu.
+    if !String::from_utf8_lossy(&original).contains("\"ExtraPages\"") {
+        let at = written.find("\"ExtraPages\"").unwrap();
+        let (from, to) = (written[..at].rfind(',').unwrap(), at + written[at..].find(['\r', '\n']).unwrap());
+        written.replace_range(from..to, "");
+    }
+    assert!(written.into_bytes() == original, "Abweichung beim Zurückschreiben");
 }
 
 /// Führt den Löschbefehl wirklich aus, ohne Adminrechte und nur in einem eigenen Ordner.

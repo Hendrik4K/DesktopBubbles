@@ -4,7 +4,7 @@
 
 **Ordner wie am iPhone, für Windows. Im Liquid-Glass-Style von iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.25"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.29"></a> <a href="LICENSE"><img src="docs/badges/lizenz.svg" alt="Lizenz MIT"></a> <img src="docs/badges/ohne-admin.svg" alt="ohne Adminrechte"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
 <p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: Photoshop-Verknüpfung in eine Bubble ziehen, Ordner öffnen, Symbole tauschen und wieder schließen"></p>
 
@@ -63,6 +63,7 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 - **Bedienung wie vom Smartphone gewohnt**<br>Bubble anklicken, App wählen, fertig. Verknüpfungen, Programme, Ordner, Webadressen und Store-Apps nach Gaming, Arbeit, Kreativ oder was du willst gruppieren. Die Programme selbst bleiben, wo sie sind.
 - **Style-Auswahl: Liquid Glass, Matt, Klar oder Milchglas**<br>Liquid Glass bricht den echten Hintergrund an den Kanten wie eine Linse, die Stärke ist einstellbar. Milchglas zeichnet ihn weich. Die Symbole bleiben immer scharf.
 - **Anpassbare Ordner**<br>Halten, bis alles wackelt, dann Symbole tauschen. Ordner springen mit Schwung aus der Miniatur auf. Farbe je Bubble oder für alle (Farbkreis, HEX, Pipette), Größe und Transparenz bis 100 Prozent, Vorschau 1:3 oder 1:1, Name an oder aus, Hell, Dunkel oder wie Windows.
+- **Seiten**<br>Passen nicht alle Symbole auf eine Seite, bekommt der Ordner weitere, mit Punkten wie am Handy. Blättern per Wischen, Mausrad oder Pfeiltasten. Wie viele Seiten eine Bubble füllen darf, stellst du ein.
 - **Automation**<br>Verlässt du den Ordner, fällt er nach einstellbaren Sekunden wie eine Tür hinter dir zu. Legt ein Programm-Update seine Verknüpfung wieder auf den Desktop, wandert sie von selbst zurück in ihre Bubble.
 - **Drag & Drop**<br>Rein in die Bubble, raus auf den Desktop, rüber in eine andere Bubble.
 - **Sprache**<br>Deutsch und Englisch, umschaltbar mit einem Klick in den Einstellungen.
@@ -85,16 +86,19 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 
 | Aktion | So geht's |
 | --- | --- |
-| Öffnen / schließen | Miniatur anklicken; Esc oder Klick daneben schließt |
+| Öffnen / schließen | Miniatur anklicken; Esc oder Klick daneben schließt sofort |
+| Blättern (ab zwei Seiten) | Gedrückt halten und nach links oder rechts wischen, auch über einem Symbol; Mausrad, Pfeiltaste links / rechts oder Klick auf einen Punkt |
 | Bubble verschieben | Geschlossene Miniatur ziehen |
 | Einträge hinzufügen | Per Drag & Drop oder Rechtsklick auf die Miniatur → Hinzufügen |
-| Plätze tauschen | Symbol ½ Sekunde halten, bis alles wackelt, dann auf einem anderen Symbol loslassen |
+| Plätze tauschen | Symbol ½ Sekunde halten, bis alles wackelt, dann auf einem anderen Symbol loslassen; am linken oder rechten Rand warten blättert |
 | In eine andere Bubble | Ohne Haltepause direkt auf die andere Bubble ziehen |
 | Zurück auf den Desktop | Symbol hinausziehen oder Rechtsklick → Zurück zum Desktop |
+| Herausziehen bei mehreren Seiten | Nach oben oder unten losziehen, dann in jede Richtung; oder seitlich deutlich über den Ordner hinaus |
+| Mehr Platz | Einstellungen → Zusätzliche Seiten im Ordner (Standard 3, also 36 Symbole bei drei Spalten) |
 | Nur aus der Gruppe entfernen | Rechtsklick auf Symbol → Aus Gruppe löschen (klappt auch bei defektem Ziel) |
 | Bubble wiederfinden | Rechtsklick auf die Gruppenzeile → Auf dem Desktop finden |
 | Einstellungen | Zahnrad unten rechts; erneut klicken oder Zurück-Pfeil führt zurück |
-| Tastatur | Tab / Umschalt+Tab, Enter / Leertaste; Strg+N legt eine Bubble an |
+| Tastatur | Tab / Umschalt+Tab und Pfeile hoch / runter wählen, Pfeile links / rechts blättern (bei einer Seite: wählen), Enter / Leertaste startet; Strg+N legt eine Bubble an |
 
 Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfernt die App das Original vom Desktop. Wer nur kopieren will, schaltet **Einstellungen → Desktop-Originale nach Übernahme entfernen** aus. Programme, Dateien und Ordner werden nie verschoben. Beim Zurücklegen entsteht zuerst die neue Verknüpfung auf dem Desktop, erst dann verschwindet der Eintrag. Details: [Verknüpfungen und Rückgabe](docs/SHORTCUTS.md).
 

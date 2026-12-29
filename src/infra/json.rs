@@ -175,6 +175,7 @@ fn settings(w: &mut Writer, s: &BubbleSettings) {
     w.double("TileSize", s.tile_size);
     w.flag("DesktopIntegration", s.desktop_integration);
     w.flag("MoveDesktopShortcuts", s.move_desktop_shortcuts);
+    w.int("ExtraPages", s.extra_pages as i64);
 }
 fn group(w: &mut Writer, g: &BubbleGroup) {
     w.text("Id", &g.id.to_string());
@@ -341,6 +342,7 @@ fn read_settings(r: &Reader) -> Res<BubbleSettings> {
     r.double("TileSize", &mut s.tile_size)?;
     r.flag("DesktopIntegration", &mut s.desktop_integration)?;
     r.flag("MoveDesktopShortcuts", &mut s.move_desktop_shortcuts)?;
+    r.int("ExtraPages", &mut s.extra_pages)?;
     Ok(s)
 }
 fn read_group(r: &Reader) -> Res<Option<BubbleGroup>> {

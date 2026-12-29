@@ -4,6 +4,7 @@ pub mod desktop;
 pub mod drag;
 pub mod gfx;
 pub mod glass;
+pub mod mouse;
 pub mod net;
 pub mod run;
 pub mod shell;

@@ -211,6 +211,68 @@ fn verschieben_zwischen_bubbles() {
     f.manager.transfer(&mut f.state, at, other, None).unwrap();
     assert!(f.items().is_empty() && f.state.groups[1].items[0].id == at.entry && !exists(&source) && f.vault.owns_desktop_original(&f.state.groups[1].items[0].target));
 }
+/// Füllt eine Gruppe mit Webadressen.
+fn fill(f: &mut Fixture, group: usize, n: usize) {
+    let list = (0..n).map(|i| targets::create(&format!("https://example.org/{i}"), None).unwrap());
+    f.state.groups[group].items.extend(list);
+}
+#[test]
+fn volle_bubble_laesst_die_verknuepfung_auf_dem_desktop() {
+    let mut f = Fixture::new();
+    fill(&mut f, 0, 36);
+    f.store.save(&mut f.state).unwrap();
+    let (source, before) = (f.link(), f.state.clone());
+    let (content, files) = (text(&source), count(&f.root.0));
+    for force in [false, true] {
+        let e = f.manager.add(&mut f.state, f.group, &source, force).unwrap_err();
+        assert!(e.message.contains("36"), "{}", e.message);
+    }
+    // Weder Original noch Kopie noch Zustand haben sich bewegt.
+    assert!(text(&source) == content && f.state == before && f.loaded() == before && count(&f.root.0) == files && f.vault.find_by_source(&source).unwrap().is_none());
+    f.state.settings.extra_pages = 4;
+    f.add(&source).unwrap();
+    assert!(!exists(&source) && f.items().len() == 37 && is_managed(&f.target(36)));
+}
+#[test]
+fn volle_zielbubble_nimmt_nichts_an() {
+    let mut f = Fixture::new();
+    f.taken();
+    let (at, other) = (f.at(0), f.second());
+    fill(&mut f, 1, 50);
+    let before = f.state.clone();
+    assert!(f.manager.transfer(&mut f.state, at, other, Some(3)).is_err() && f.state == before, "Der Eintrag bleibt in seiner Bubble");
+    // Innerhalb der übervollen Bubble geht alles weiter: tauschen, hinausverschieben, entfernen.
+    let at = |f: &Fixture, i: usize| At { group: other, entry: f.state.groups[1].items[i].id };
+    let (a, b) = (at(&f, 0), at(&f, 49));
+    f.manager.swap(&mut f.state, other, a.entry, b.entry).unwrap();
+    assert!(f.state.groups[1].items[0].id == b.entry && f.state.groups[1].items.len() == 50);
+    let first = f.group;
+    f.manager.transfer(&mut f.state, b, first, None).unwrap();
+    assert!(f.items().len() == 2 && f.state.groups[1].items.len() == 49);
+}
+#[test]
+fn update_findet_auch_in_eine_volle_bubble_zurueck() {
+    let mut f = Fixture::new();
+    f.taken();
+    fill(&mut f, 0, 60);
+    f.state.settings.extra_pages = 0;
+    let update = combine(&f.platform.desktop, "Launcher.url");
+    put(&update, "[InternetShortcut]\nURL=https://example.com\nIconIndex=2");
+    let at = [f.at(0)];
+    assert!(f.manager.absorb(&mut f.state, &update, &at).unwrap(), "Zurückholen ersetzt nur und braucht keinen neuen Platz");
+    assert!(!exists(&update) && f.items().len() == 61 && text(&f.copy(0)).contains("IconIndex=2"));
+}
+#[test]
+fn sicherung_mit_uebervoller_bubble() {
+    let mut f = Fixture::new();
+    f.taken();
+    fill(&mut f, 0, 70);
+    f.state.settings.extra_pages = 0;
+    let archive = f.root.path("voll.bubbles");
+    bundle::export(&archive, &mut f.state, &f.vault).unwrap();
+    let imported = bundle::read(&archive).unwrap();
+    assert!(imported.state == f.state && imported.state.groups[0].items.len() == 71);
+}
 #[test]
 fn export_auf_den_desktop() {
     let mut f = Fixture::new();

@@ -1,18 +1,19 @@
-//! Offener Ordner: Symbole starten, sortieren, herausziehen, ablegen.
+//! Offener Ordner: Symbole starten, blättern, sortieren, herausziehen, ablegen.
 use super::bubble::{Bubble, SHADE, draw_lens, fit, track_leave};
 use super::look::{self, Tween, look, now};
 use super::menu::{self, Item, item, tip};
 use super::motion::{self, Frame, Motion, miniature_share};
 use crate::app::app;
 use crate::core::loc::t;
+use crate::core::pages::{self, Pull};
 use crate::core::spring::ease;
 use crate::core::{AppEntry, Guid, Spring, geometry};
 use crate::win::access::{self, Deed, Id, Role, Source};
 use crate::win::backdrop;
 use crate::win::drag::{self, DropZone};
-use crate::win::gfx::{Canvas, Icon, Paint, Pixels, Rect, Surface};
+use crate::win::gfx::{BLACK, Canvas, Icon, Paint, Pixels, Rect, Surface, WHITE};
 use crate::win::run::{self, Window};
-use crate::win::{glass, shell, sys};
+use crate::win::{glass, mouse, shell, sys};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
@@ -22,8 +23,12 @@ use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-const BAR: f64 = 10.;
 const EDGE: f64 = 23.;
+/// So nah am Seitenrand blättert ein getragenes Symbol nach dieser Zeit weiter.
+const NEAR: f64 = 30.;
+const EDGE_HOLD: f64 = 650.;
+/// Einrasten einer Seite: schwingt ein wenig über
+const SNAP: Spring = Spring::new(0.4, 0.84);
 struct Tile {
     entry: AppEntry,
     icon: Option<Rc<Icon>>,
@@ -43,18 +48,37 @@ const GLIDE: Spring = Spring::new(0.36, 0.86);
 /// Maße des Inhalts in DIP
 #[derive(Clone, Copy, Default)]
 pub struct Layout {
-    width: f64,
-    height: f64,
-    columns: usize,
+    pub width: f64,
+    pub height: f64,
+    pub columns: usize,
     step: f64,
     icon: f64,
     pub view: f64,
-    pub content: f64,
+    /// Plätze je Seite und Zahl der Seiten
+    pub per_page: usize,
+    pub pages: usize,
+}
+/// Lage der Seiten
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Slide {
+    Still,
+    /// Am Zeiger: Lage und Zeigerstelle beim Zufassen, gewischter Weg in Seiten
+    Held { from: f64, x: f64, way: f64 },
+    /// Federt auf die Seite zu: Abstand, Geschwindigkeit, Beginn
+    Snap { off: f64, speed: f64, start: f64 },
+}
+/// Letzte Messung beim Wischen: Zeit, Zeigerstelle, Seiten je Sekunde
+#[derive(Clone, Copy, Default)]
+struct Pace {
+    at: f64,
+    x: f64,
+    speed: f64,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Part {
     Tile(usize),
-    Bar,
+    /// Punkt einer Seite
+    Dot(usize),
     Glass,
 }
 pub struct Flyout {
@@ -65,7 +89,11 @@ pub struct Flyout {
     pub at: Cell<(f64, f64)>,
     pub layout: Cell<Layout>,
     tiles: RefCell<Vec<Tile>>,
-    pub scroll: Cell<f64>,
+    pub page: Cell<usize>,
+    slide: Cell<Slide>,
+    pace: Cell<Pace>,
+    /// Gesammelte Rasten des Mausrads und Zeit des letzten Blätterns
+    wheel: Cell<(f64, f64)>,
     pub liquid: bool,
     pub frosted: bool,
     frost: RefCell<Option<Pixels>>,
@@ -86,10 +114,14 @@ pub struct Flyout {
     force: Cell<bool>,
     hover: Cell<Option<usize>>,
     pub focus: Cell<usize>,
+    /// Die Auswahl der Tastatur ist zu sehen, bis die Maus klickt.
+    keys: Cell<bool>,
     // Drücken und Sortieren
     pressed: Cell<Option<usize>>,
     glass_press: Cell<bool>,
     down: Cell<(f64, f64)>,
+    /// Lage der Seiten beim Drücken
+    down_at: Cell<f64>,
     pub hold: Cell<u64>,
     pub sorting: Cell<bool>,
     sorting_since: Cell<f64>,
@@ -97,7 +129,10 @@ pub struct Flyout {
     grow: Cell<Tween>,
     offset: Cell<(f64, f64)>,
     target: Cell<Option<usize>>,
-    bar_grab: Cell<Option<f64>>,
+    /// Helles Glas unter den Punkten
+    bright: Cell<bool>,
+    /// Wartet am Seitenrand mit einem getragenen Symbol: Richtung und Wecker
+    edge: Cell<(isize, u64)>,
 }
 impl Flyout {
     pub fn new(anchor: Rc<Bubble>) -> Rc<Self> {
@@ -111,7 +146,10 @@ impl Flyout {
             at: Cell::default(),
             layout: Cell::default(),
             tiles: RefCell::default(),
-            scroll: Cell::new(0.),
+            page: Cell::new(0),
+            slide: Cell::new(Slide::Still),
+            pace: Cell::default(),
+            wheel: Cell::default(),
             liquid: s.liquid_glass,
             frosted: s.frosted(),
             frost: RefCell::default(),
@@ -132,9 +170,11 @@ impl Flyout {
             force: Cell::new(false),
             hover: Cell::new(None),
             focus: Cell::new(0),
+            keys: Cell::new(false),
             pressed: Cell::new(None),
             glass_press: Cell::new(false),
             down: Cell::default(),
+            down_at: Cell::new(0.),
             hold: Cell::new(0),
             sorting: Cell::new(false),
             sorting_since: Cell::new(0.),
@@ -142,7 +182,8 @@ impl Flyout {
             grow: Cell::new(Tween::still(1.)),
             offset: Cell::default(),
             target: Cell::new(None),
-            bar_grab: Cell::new(None),
+            bright: Cell::new(true),
+            edge: Cell::default(),
         });
         let name = app().group(group).map(|g| g.name).unwrap_or_default();
         f.window.set(menu::layered(f.clone(), &name, WINDOW_EX_STYLE(0)));
@@ -163,6 +204,10 @@ impl Flyout {
     pub fn opening(&self) -> bool {
         !self.settled.get() && !self.closed.get()
     }
+    /// Faltet sich gerade zusammen oder ist schon zu
+    pub fn folding(&self) -> bool {
+        self.folding.get() || self.closed.get()
+    }
     pub fn closed(&self) -> bool {
         self.closed.get()
     }
@@ -171,6 +216,30 @@ impl Flyout {
     }
     pub fn is_active(&self) -> bool {
         unsafe { GetForegroundWindow() == self.hwnd() }
+    }
+    /// Dem aktiven Fenster meldet Windows das Verlassen (WM_ACTIVATE). Lehnt Windows dem Ordner den Vordergrund ab,
+    /// käme diese Meldung nie; nur dann hört er selbst auf Klicks daneben.
+    fn watch_clicks(&self) {
+        if self.closed.get() || self.folding.get() || self.is_active() { mouse::stop(self.hwnd()) } else { mouse::listen(self.hwnd()) }
+    }
+    /// Irgendwo wurde ein Mausknopf gedrückt, während der Ordner nicht das aktive Fenster ist.
+    pub fn clicked(self: &Rc<Self>, x: i32, y: i32) {
+        if self.closed.get() || self.folding.get() || self.busy.get() || menu::is_open() {
+            return;
+        }
+        // Wie bei der Miniatur selbst: Solange der Ordner aufgeht, zählt ein zweiter Klick auf sie nicht.
+        if self.opening() && self.anchor.window_bounds().contains(x as f64, y as f64) {
+            return;
+        }
+        let under = unsafe { WindowFromPoint(windows::Win32::Foundation::POINT { x, y }) };
+        // Eine andere Bubble entscheidet selbst, was ihr Klick bedeutet.
+        if under == self.hwnd() || app().bubbles().iter().any(|b| b.hwnd() == under) {
+            return;
+        }
+        self.leave();
+    }
+    fn leave(self: &Rc<Self>) {
+        if self.opening() { self.leave_when_open.set(true) } else { self.close() }
     }
     fn mouse_over(&self) -> bool {
         let (x, y) = sys::cursor();
@@ -192,6 +261,7 @@ impl Flyout {
             let _ = SetForegroundWindow(h);
             let _ = SetFocus(Some(h));
         }
+        self.watch_clicks();
         if !self.liquid && !self.frosted {
             let me = self.clone();
             return run::post(move || me.reveal());
@@ -225,7 +295,7 @@ impl Flyout {
             }
         });
     }
-    fn bounds(&self) -> Rect {
+    pub fn bounds(&self) -> Rect {
         let (l, (x, y), k) = (self.layout.get(), self.at.get(), self.scale.get());
         Rect::new(x, y, (l.width * k).round_ties_even(), (l.height * k).round_ties_even())
     }
@@ -269,6 +339,7 @@ impl Flyout {
         self.arm_auto_close();
     }
     fn start(self: &Rc<Self>, open: bool) {
+        self.slide.set(Slide::Still);
         let (from, to, k) = (self.anchor.tile_bounds(), self.bounds(), self.scale.get());
         let s = app().state.borrow().settings.clone();
         let icons = {
@@ -277,7 +348,8 @@ impl Flyout {
                 let r = self.icon_rect(i);
                 Rect::new(to.x + r.x * k, to.y + r.y * k, r.width * k, r.height * k)
             };
-            tiles.iter().enumerate().filter_map(|(i, t)| Some((i, t.icon.clone()?, icon(i)))).collect()
+            let seen = |i: usize| self.page_of(i) == self.page.get();
+            tiles.iter().enumerate().filter(|(i, _)| seen(*i) || *i < 9).filter_map(|(i, t)| Some((i, t.icon.clone()?, seen(i).then(|| icon(i))))).collect()
         };
         let radii = (s.bubble_corner_radius * from.width / s.miniature_size.max(1.), self.radius() * k);
         let m = Motion::new(open, from, to, radii, self.anchor.grid(), icons);
@@ -285,6 +357,9 @@ impl Flyout {
         *self.canvas.borrow_mut() = Some((Surface::new(area.width as i32, area.height as i32), area));
         *self.motion.borrow_mut() = Some(m);
         self.pass_clicks(true);
+        if open && self.layout.get().pages > 1 {
+            self.render(); // Die Punkte erscheinen schon unterwegs und brauchen dafür die Helligkeit des Glases.
+        }
         // Das erste Bild sieht genau aus wie die Miniatur; danach tritt sie zur Seite.
         self.paint_motion();
         if open {
@@ -355,6 +430,11 @@ impl Flyout {
             for (track, (r, opacity)) in m.tracks.iter().zip(&f.icons) {
                 c.icon(&track.icon, dip(*r), *opacity);
             }
+            let l = self.layout.get();
+            let dots = ((f.p - 0.75) / 0.25).clamp(0., 1.);
+            if l.pages > 1 && dots > 0. {
+                c.layer(r, None, dots, None, || c.moved(r.x, r.y, || draw_dots(c, r.width, r.height, radius, l.pages, self.page.get() as f64, self.bright.get())));
+            }
         });
         surface.present(self.hwnd(), area.x as i32, area.y as i32, 1.);
     }
@@ -374,6 +454,7 @@ impl Flyout {
         if self.settled.replace(true) || self.closed.get() || self.folding.get() {
             return;
         }
+        self.watch_clicks();
         if self.close_when_open.get() || self.leave_when_open.get() && !self.is_active() && !self.busy.get() && !menu::is_open() {
             let me = self.clone();
             run::post(move || me.close());
@@ -397,6 +478,7 @@ impl Flyout {
             return;
         }
         self.folding.set(true);
+        mouse::stop(self.hwnd());
         tip::hide();
         if self.sorting.get() { self.stop_sorting() } else { self.cancel_press() }
         if let Some(m) = self.motion.borrow_mut().as_mut() {
@@ -417,6 +499,8 @@ impl Flyout {
         run::cancel(self.auto.replace(0));
         run::cancel(self.hold.replace(0));
         run::cancel(self.animation.replace(0));
+        run::cancel(self.edge.take().1);
+        mouse::stop(self.hwnd());
         tip::hide();
         drag::refuse_drops(self.hwnd());
         app().flyout_closed(self);
@@ -443,7 +527,7 @@ impl Flyout {
         self.auto.set(run::after(s.auto_close_seconds.clamp(1, 120) as f64 * 1000., move || {
             me.auto.set(0);
             // Nie mitten in etwas: auf die nächste Ruhe warten.
-            if me.busy.get() || menu::is_open() || me.sorting.get() || me.hold.get() != 0 || me.mouse_over() || me.animating() {
+            if me.busy.get() || menu::is_open() || me.sorting.get() || me.hold.get() != 0 || me.swiping() || me.mouse_over() || me.animating() {
                 return me.arm_auto_close();
             }
             if app().is_current(&me) { app().close_flyout() } else { me.close() }
@@ -457,11 +541,15 @@ impl Flyout {
     fn place(&self) {
         let a = self.anchor.window_bounds();
         let monitor = sys::monitor_at(a.x + a.width / 2., a.y + a.height / 2.);
-        let k = sys::monitor_scale(&monitor);
+        self.place_in(monitor.work, sys::monitor_scale(&monitor));
+    }
+    /// Richtet den Ordner in einem Arbeitsbereich mit dieser Skalierung ein.
+    pub fn place_in(&self, work: Rect, k: f64) {
+        let a = self.anchor.window_bounds();
         self.scale.set(k);
-        self.arrange(monitor.work);
+        self.arrange(work);
         let b = self.bounds();
-        self.at.set(geometry::flyout(a, b.width, b.height, monitor.work));
+        self.at.set(geometry::flyout(a, b.width, b.height, work));
         let (x, y) = self.at.get();
         self.at.set((x.round_ties_even(), y.round_ties_even()));
     }
@@ -473,18 +561,18 @@ impl Flyout {
         let width = (s.columns as f64 * s.tile_size + 48.).min((work.width / k - 24.).max(180.));
         let limit = ((work.height / k - 28.).max(100.) - 48.).max(80.);
         let step = px(s.tile_size);
-        let fill = |available: f64| {
-            let columns = ((available / step + 1e-6).floor() as usize).max(1);
-            (columns, if count == 0 { s.tile_size * 2. } else { count.div_ceil(columns) as f64 * step })
-        };
-        let inner = width - 2. * EDGE;
-        let (mut columns, mut content) = fill(inner);
-        if content > limit {
-            (columns, content) = fill(inner - BAR);
+        // Kleine Bildschirme bekommen weniger Spalten oder Reihen und dafür mehr Seiten; gezeigt wird immer alles.
+        let columns = (((width - 2. * EDGE) / step + 1e-6).floor() as usize).max(1);
+        let most = ((limit / step + 1e-6).floor() as usize).clamp(1, pages::ROWS);
+        let (per_page, rows) = (columns * most, count.div_ceil(columns).min(most));
+        let pages = pages::count(count, per_page);
+        let view = if count == 0 { s.tile_size * 2. } else { rows as f64 * step }.min(limit);
+        self.layout.set(Layout { width: px(width), height: px(view + 2. * EDGE), columns, step, icon: px((s.tile_size * 72. / 116.).min(112.)), view, per_page, pages });
+        if self.page.get() >= pages {
+            self.page.set(pages - 1);
+            self.slide.set(Slide::Still);
         }
-        let view = content.min(limit);
-        self.layout.set(Layout { width: px(width), height: px(view + 2. * EDGE), columns, step, icon: px((s.tile_size * 72. / 116.).min(112.)), view, content });
-        self.scroll.set(self.scroll.get().clamp(0., (content - view).max(0.)));
+        self.focus_on_page();
     }
     pub fn populate(self: &Rc<Self>) {
         self.cancel_press();
@@ -509,9 +597,15 @@ impl Flyout {
         if self.closed.get() || self.folding.get() {
             return;
         }
+        let known: Vec<Guid> = self.tiles.borrow().iter().map(|t| t.entry.id).collect();
         self.populate();
         let old = self.bounds();
         self.place();
+        // Was gerade dazugekommen ist, soll man auch sehen.
+        let new = self.tiles.borrow().iter().rposition(|t| !known.contains(&t.entry.id));
+        if let Some(page) = new.map(|i| self.page_of(i)).filter(|p| *p != self.page.get()) {
+            self.turn(page, 0.);
+        }
         if self.bounds() != old && self.settled.get() {
             // Das Glas zeigt den Hintergrund an seiner Stelle; bei neuer Größe rechnet es aus derselben Aufnahme.
             self.relens();
@@ -529,7 +623,9 @@ impl Flyout {
     }
     pub fn tile_rect(&self, i: usize) -> Rect {
         let l = self.layout.get();
-        Rect::new(EDGE + (i % l.columns.max(1)) as f64 * l.step, EDGE + (i / l.columns.max(1)) as f64 * l.step - self.scroll.get(), l.step, l.step)
+        let (slot, columns) = (i % l.per_page.max(1), l.columns.max(1));
+        let aside = (self.page_of(i) as f64 - self.position()) * l.width;
+        Rect::new(EDGE + aside + (slot % columns) as f64 * l.step, EDGE + (slot / columns) as f64 * l.step, l.step, l.step)
     }
     pub fn icon_rect(&self, i: usize) -> Rect {
         let (t, l, k) = (self.tile_rect(i), self.layout.get(), self.scale.get());
@@ -540,22 +636,17 @@ impl Flyout {
         let l = self.layout.get();
         Rect::new(EDGE, EDGE, l.width - 2. * EDGE, l.view)
     }
-    /// Schieber der Bildlaufleiste, falls sie nötig ist
-    fn grip(&self) -> Option<Rect> {
-        let (l, v) = (self.layout.get(), self.view());
-        if l.content <= l.view + 0.5 {
-            return None;
-        }
-        let h = (l.view * l.view / l.content).max(28.);
-        Some(Rect::new(v.right() - BAR, v.y + (l.view - h) * self.scroll.get() / (l.content - l.view), BAR, h))
+    pub fn dot(&self, page: usize) -> Dot {
+        let l = self.layout.get();
+        Dot::new(page, l.pages, l.width, l.height, self.radius())
     }
     fn hit(&self, x: f64, y: f64) -> Part {
-        let v = self.view();
-        if !v.contains(x, y) {
-            return Part::Glass;
-        }
-        if self.grip().is_some() && x >= v.right() - BAR {
-            return Part::Bar;
+        let l = self.layout.get();
+        if !self.view().contains(x, y) {
+            let first = self.dot(0);
+            let i = ((x - first.x) / first.gap + 0.5).floor();
+            let on = l.pages > 1 && y >= l.height - EDGE && y < l.height && i >= 0. && i < l.pages as f64;
+            return if on { Part::Dot(i as usize) } else { Part::Glass };
         }
         let n = self.tiles.borrow().len();
         (0..n).find(|i| self.tile_rect(*i).contains(x, y)).map_or(Part::Glass, Part::Tile)
@@ -563,6 +654,135 @@ impl Flyout {
     fn point(&self) -> (f64, f64) {
         let ((x, y), (l, t), k) = (sys::cursor(), self.at.get(), self.scale.get());
         ((x as f64 - l) / k, (y as f64 - t) / k)
+    }
+
+    // ---- Seiten
+    pub fn page_of(&self, i: usize) -> usize {
+        i / self.layout.get().per_page.max(1)
+    }
+    /// Lage in Seiten; zwischen zwei Seiten eine gebrochene Zahl
+    pub fn position(&self) -> f64 {
+        match self.slide.get() {
+            Slide::Still => self.page.get() as f64,
+            Slide::Held { from, way, .. } => pages::drag(from + way, self.layout.get().pages),
+            Slide::Snap { off, speed, start } => self.page.get() as f64 + SNAP.left(off, speed, now() - start),
+        }
+    }
+    pub fn swiping(&self) -> bool {
+        matches!(self.slide.get(), Slide::Held { .. })
+    }
+    pub fn sliding(&self) -> bool {
+        self.slide.get() != Slide::Still
+    }
+    /// Beendet das Einrasten, sobald kein halber Bildpunkt mehr fehlt. `true`, wenn es gerade zu Ende ging.
+    fn arrived(&self) -> bool {
+        let Slide::Snap { off, speed, start } = self.slide.get() else { return false };
+        let left = (-SNAP.damping * std::f64::consts::TAU / SNAP.response * (now() - start)).exp() * 2. * (off.abs() + speed.abs() * SNAP.response / 3.);
+        let done = left * self.layout.get().width * self.scale.get() < 0.5;
+        if done {
+            self.slide.set(Slide::Still);
+        }
+        done
+    }
+    /// Blättert zu einer Seite; die Bewegung geht vom jetzigen Stand mit `speed` weiter.
+    pub fn turn(self: &Rc<Self>, page: usize, speed: f64) {
+        let at = self.position();
+        let page = page.min(self.layout.get().pages.max(1) - 1);
+        self.page.set(page);
+        let off = at - page as f64;
+        let still = !self.animate() || !self.settled.get() || off == 0. && speed == 0.;
+        self.slide.set(if still { Slide::Still } else { Slide::Snap { off, speed, start: now() } });
+        self.focus_on_page();
+        self.set_hover(None);
+        tip::hide();
+        self.run_animation();
+        if still {
+            self.under_mouse();
+        }
+    }
+    fn turn_by(self: &Rc<Self>, by: isize) -> bool {
+        let to = self.page.get() as isize + by;
+        let there = !self.opening() && !self.swiping() && (0..self.layout.get().pages as isize).contains(&to);
+        if there {
+            self.turn(to as usize, 0.);
+        }
+        there
+    }
+    /// Die Auswahl der Tastatur liegt immer auf der sichtbaren Seite.
+    fn focus_on_page(&self) {
+        let n = self.tiles.borrow().len();
+        if self.page_of(self.focus.get()) != self.page.get() || self.focus.get() >= n {
+            self.focus.set((self.page.get() * self.layout.get().per_page).min(n.saturating_sub(1)));
+        }
+    }
+    /// Nach dem Blättern liegt ein anderes Symbol unter dem ruhenden Zeiger.
+    fn under_mouse(self: &Rc<Self>) {
+        if self.settled.get() && (self.picked.get().is_some() || self.pressed.get().is_none() && !self.glass_press.get() && self.mouse_over()) {
+            self.mouse_moved();
+        }
+    }
+    fn begin_swipe(self: &Rc<Self>, x: f64) {
+        run::cancel(self.hold.replace(0));
+        self.glass_press.set(false);
+        self.slide.set(Slide::Held { from: self.position(), x, way: 0. });
+        self.pace.set(Pace { at: now(), x, speed: 0. });
+        self.set_hover(None);
+        tip::hide();
+    }
+    fn swipe(self: &Rc<Self>, x: f64, y: f64) {
+        let Slide::Held { from, x: start, .. } = self.slide.get() else { return };
+        let l = self.layout.get();
+        if let Some(i) = self.pressed.get().filter(|_| pages::away(x, y, l.width, l.height)) {
+            return self.export(i);
+        }
+        self.slide.set(Slide::Held { from, x: start, way: (start - x) / l.width });
+        let (p, t) = (self.pace.get(), now());
+        if t - p.at >= 0.008 {
+            let speed = (p.x - x) / l.width / (t - p.at);
+            self.pace.set(Pace { at: t, x, speed: if t - p.at > 0.1 { speed } else { p.speed * 0.4 + speed * 0.6 } });
+        }
+        self.repaint();
+    }
+    /// Loslassen nach dem Wischen: einrasten, nie starten oder schließen
+    fn release(self: &Rc<Self>) {
+        let Slide::Held { way, .. } = self.slide.get() else { return };
+        let p = self.pace.get();
+        let speed = if now() - p.at > 0.08 { 0. } else { p.speed.clamp(-8., 8.) };
+        self.pressed.set(None);
+        self.turn(pages::land(self.page.get(), way, speed, self.layout.get().pages), speed);
+    }
+    /// Ein getragenes Symbol wartet am Seitenrand: nach kurzer Zeit kommt die nächste Seite.
+    fn lean(self: &Rc<Self>, x: f64, y: f64) {
+        let l = self.layout.get();
+        let inside = y > -NEAR && y < l.height + NEAR;
+        let way = if inside && x < NEAR {
+            -1
+        } else if inside && x > l.width - NEAR {
+            1
+        } else {
+            0
+        };
+        let way = if (0..l.pages as isize).contains(&(self.page.get() as isize + way)) { way } else { 0 };
+        let (old, timer) = self.edge.get();
+        if way == old {
+            return;
+        }
+        run::cancel(timer);
+        let me = self.clone();
+        let wait = || {
+            run::after(EDGE_HOLD, move || {
+                me.edge.set((0, 0));
+                if me.picked.get().is_some() {
+                    me.turn_by(way);
+                    me.mouse_moved();
+                }
+            })
+        };
+        self.edge.set((way, if way == 0 { 0 } else { wait() }));
+    }
+    /// Blättern verschiebt den Platz eines getragenen Symbols, nicht das Symbol am Zeiger.
+    fn turned_away(&self) -> f64 {
+        (self.position() - self.down_at.get()) * self.layout.get().width
     }
 
     // ---- Zeichnen
@@ -590,40 +810,57 @@ impl Flyout {
             return;
         }
         let b = self.bounds();
+        self.render().present(self.hwnd(), b.x as i32, b.y as i32, 1.);
+    }
+    fn render(&self) -> Surface {
+        let (b, l, k) = (self.bounds(), self.layout.get(), self.scale.get());
         let s = Surface::new(b.width as i32, b.height as i32);
-        s.draw(self.scale.get(), true, |c| self.draw(c));
-        s.present(self.hwnd(), b.x as i32, b.y as i32, 1.);
+        s.draw(k, true, |c| self.draw(c));
+        if l.pages > 1 {
+            self.bright.set(bright(&s, ((l.height - EDGE) * k) as usize));
+            s.draw(k, false, |c| draw_dots(c, l.width, l.height, self.radius(), l.pages, self.position(), self.bright.get()));
+        }
+        s
     }
     /// Der ruhende Ordner als Bild, für den Bildvergleich
     pub fn pixels(&self) -> Option<Pixels> {
-        let b = self.bounds();
-        let s = Surface::new(b.width as i32, b.height as i32);
-        s.draw(self.scale.get(), true, |c| self.draw(c));
-        Some(s.pixels())
+        Some(self.render().pixels())
     }
     fn draw(&self, c: &Canvas) {
         let l = self.layout.get();
         self.draw_ground(c, Rect::new(0., 0., l.width, l.height), self.radius());
-        c.clip(self.view(), || {
+        let icons = || {
             let tiles = self.tiles.borrow();
             let top = |i: &usize| self.picked.get() == Some(*i) || tiles[*i].glide.is_some();
             let (above, below): (Vec<usize>, Vec<usize>) = (0..tiles.len()).partition(top);
             for i in below.into_iter().chain(above) {
                 self.draw_tile(c, i, &tiles[i]);
             }
-        });
-        if let Some(g) = self.grip() {
-            let (x, y) = self.point();
-            let v = self.view();
-            let over = self.bar_grab.get().is_some() || (v.contains(x, y) && x >= v.right() - BAR && self.mouse_over());
-            let side = if self.bar_grab.get().is_some() || g.contains(x, y) && over { 2. } else { 3. };
-            c.fill(Rect::new(g.x + side, g.y, g.width - 2. * side, g.height), 3., &look().muted.fade(if over { 0.85 } else { 0.45 }).into());
+        };
+        if l.pages > 1 && (self.sliding() || self.picked.get().is_some()) {
+            // Unterwegs reicht eine Seite bis an den Rand des Glases.
+            c.layer(Rect::new(0., 0., l.width, l.height), Some(self.radius()), 1., None, icons);
+        } else {
+            c.clip(self.view(), icons);
         }
+    }
+    /// Rahmen um das Symbol, das Enter startet; erst zu sehen, wenn die Tastatur im Spiel ist
+    fn draw_focus(&self, c: &Canvas, r: Rect) {
+        let (r, look) = (r.inset(4.), look());
+        if look.contrast {
+            return c.stroke(r, 14., 3., &look.ink.into());
+        }
+        c.stroke(r, 14., 4., &BLACK.fade(0.45).into());
+        c.stroke(r.inset(1.), 13., 2., &WHITE.into());
     }
     fn draw_tile(&self, c: &Canvas, i: usize, t: &Tile) {
         let r = self.tile_rect(i);
-        if r.bottom() < 0. || r.y > self.layout.get().height {
+        let picked = self.picked.get() == Some(i);
+        if !picked && t.glide.is_none() && (r.right() < 0. || r.x > self.layout.get().width) {
             return;
+        }
+        if self.keys.get() && self.focus.get() == i {
+            self.draw_focus(c, r);
         }
         let lit = t.lit.value();
         if lit > 0. {
@@ -637,10 +874,10 @@ impl Flyout {
             (dx, dy) = (x * left, y * left);
         }
         let (mut size, mut angle) = (t.swell.value(), 0.);
-        if self.picked.get() == Some(i) {
+        if picked {
             size *= self.grow.get().value();
             let (x, y) = self.offset.get();
-            (dx, dy) = (dx + x * t.swell.value(), dy + y * t.swell.value());
+            (dx, dy) = (dx + x * t.swell.value() + self.turned_away(), dy + y * t.swell.value());
         } else if self.sorting.get() && self.animate() {
             angle = wiggle(i, now() - self.sorting_since.get());
         }
@@ -659,7 +896,7 @@ impl Flyout {
                 t.glide = None;
             }
         }
-        (self.sorting.get() && self.animate()) || !self.grow.get().done() || tiles.iter().any(|t| !t.swell.done() || !t.lit.done() || t.glide.is_some())
+        matches!(self.slide.get(), Slide::Snap { .. }) || (self.sorting.get() && self.animate()) || !self.grow.get().done() || tiles.iter().any(|t| !t.swell.done() || !t.lit.done() || t.glide.is_some())
     }
     fn run_animation(self: &Rc<Self>) {
         self.repaint();
@@ -668,10 +905,14 @@ impl Flyout {
         }
         let me = self.clone();
         self.animation.set(run::animate(move || {
+            let arrived = me.arrived();
             let more = me.moving() && !me.closed.get();
             me.repaint();
             if !more {
                 me.animation.set(0);
+            }
+            if arrived && !me.closed.get() && !me.folding.get() {
+                me.under_mouse();
             }
             more
         }));
@@ -727,11 +968,16 @@ impl Flyout {
     }
     fn cancel_press(self: &Rc<Self>) {
         run::cancel(self.hold.replace(0));
+        run::cancel(self.edge.take().1);
         self.aim_at(None);
         self.picked.set(None);
         self.offset.set((0., 0.));
         self.grow.set(Tween::still(1.));
-        if self.pressed.replace(None).is_some() {
+        let swiping = self.swiping();
+        if self.pressed.replace(None).is_some() || swiping {
+            if swiping {
+                self.turn(self.page.get(), 0.);
+            }
             unsafe {
                 let _ = ReleaseCapture();
             }
@@ -743,9 +989,15 @@ impl Flyout {
         self.cancel_press();
     }
     fn drop_picked(self: &Rc<Self>) {
-        let (picked, target, offset) = (self.picked.get(), self.target.get(), self.offset.get());
+        let (picked, target, offset) = (self.picked.get(), self.target.get(), (self.offset.get().0 + self.turned_away(), self.offset.get().1));
         self.cancel_press();
-        let Some((a, b)) = picked.zip(target).filter(|(a, b)| a != b) else { return };
+        let Some((a, b)) = picked.zip(target).filter(|(a, b)| a != b) else {
+            // Ohne Ziel bleibt alles, wie es war: zurück zur Seite des Symbols.
+            if let Some(page) = picked.map(|i| self.page_of(i)).filter(|p| *p != self.page.get()) {
+                self.turn(page, 0.);
+            }
+            return;
+        };
         self.swap(a, b, offset);
     }
     /// Tauscht zwei Einträge; beide gleiten sichtbar auf ihren neuen Platz.
@@ -780,6 +1032,7 @@ impl Flyout {
             unsafe {
                 let _ = SetForegroundWindow(self.hwnd());
             }
+            self.watch_clicks();
         }
     }
     fn launch(self: &Rc<Self>, id: Guid) {
@@ -790,6 +1043,7 @@ impl Flyout {
                 self.busy.set(true);
                 sys::error(&e);
                 self.busy.set(false);
+                self.watch_clicks();
             }
         }
     }
@@ -852,63 +1106,142 @@ impl Flyout {
             self.close();
         }
     }
-    fn scroll_to(self: &Rc<Self>, to: f64) {
-        let l = self.layout.get();
-        let to = to.clamp(0., (l.content - l.view).max(0.));
-        if self.scroll.replace(to) != to {
-            self.repaint();
-        }
-    }
     fn step_focus(self: &Rc<Self>, by: isize) {
         let n = self.tiles.borrow().len() as isize;
         if n == 0 {
             return;
         }
-        let next = self.focus.get() as isize + by;
-        if by.abs() == 1 && !(0..n).contains(&next) {
-            self.focus.set(next.rem_euclid(n) as usize);
+        let (l, old) = (self.layout.get(), self.focus.get() as isize);
+        let next = old + by;
+        let next = if by.abs() == 1 && !(0..n).contains(&next) {
+            next.rem_euclid(n)
         } else if (0..n).contains(&next) {
-            self.focus.set(next as usize);
+            next
+        } else if l.pages > 1 && by > 1 && (n - 1) / l.columns as isize > old / l.columns as isize {
+            n - 1 // Unter der letzten vollen Reihe steht noch eine kürzere.
+        } else {
+            old
+        };
+        self.show_focus(next as usize);
+    }
+    /// Setzt die Auswahl sichtbar auf ein Symbol und blättert dafür, wenn nötig.
+    fn show_focus(self: &Rc<Self>, i: usize) {
+        let page = self.page_of(i);
+        if page != self.page.get() && (self.opening() || self.swiping()) {
+            return;
         }
-        let (r, v) = (self.tile_rect(self.focus.get()), self.view());
-        if r.y < v.y {
-            self.scroll_to(self.scroll.get() + r.y - v.y);
-        } else if r.bottom() > v.bottom() {
-            self.scroll_to(self.scroll.get() + r.bottom() - v.bottom());
+        self.keys.set(true);
+        if page != self.page.get() {
+            self.turn(page, 0.);
         }
+        self.focus.set(i);
+        self.repaint();
         access::notice(self.clone());
+    }
+    /// Pfeil links und rechts: blättern, die Auswahl bleibt an ihrem Platz auf der Seite.
+    fn arrow(self: &Rc<Self>, by: isize) {
+        let l = self.layout.get();
+        if l.pages < 2 {
+            return self.step_focus(by);
+        }
+        let (to, last) = (self.page.get() as isize + by, self.tiles.borrow().len() - 1);
+        if (0..l.pages as isize).contains(&to) {
+            let slot = self.focus.get() % l.per_page;
+            self.show_focus((to as usize * l.per_page + slot).min(last));
+        }
+    }
+    /// Eine Raste blättert eine Seite; feine Räder und Tastfelder sammeln bis dahin.
+    fn wheeled(self: &Rc<Self>, notches: f64) {
+        let (mut sum, last) = self.wheel.get();
+        if sum * notches < 0. {
+            sum = 0.;
+        }
+        sum += notches;
+        if sum.abs() < 0.999 {
+            return self.wheel.set((sum, last));
+        }
+        let free = self.pressed.get().is_none() || self.picked.get().is_some();
+        let turned = free && now() - last >= 0.12 && self.turn_by(sum.signum() as isize);
+        self.wheel.set((0., if turned { now() } else { last }));
     }
     fn mouse_moved(self: &Rc<Self>) {
         let (x, y) = self.point();
-        if let Some(grab) = self.bar_grab.get() {
-            let (l, Some(g)) = (self.layout.get(), self.grip()) else { return };
-            return self.scroll_to((y - grab - EDGE) / (l.view - g.height).max(1.) * (l.content - l.view));
+        if self.swiping() {
+            return self.swipe(x, y);
         }
         let (dx, dy) = (x - self.down.get().0, y - self.down.get().1);
         if self.picked.get().is_some() {
             self.offset.set((dx, dy));
+            self.lean(x, y);
             let over = match self.hit(x, y) {
-                Part::Tile(i) if self.picked.get() != Some(i) => Some(i),
+                Part::Tile(i) if self.picked.get() != Some(i) && !self.sliding() => Some(i),
                 _ => None,
             };
             self.aim_at(over);
             return self.run_animation();
         }
-        if let Some(i) = self.pressed.get() {
-            if dx.hypot(dy) >= 8. {
-                self.export(i);
+        let pressed = self.pressed.get();
+        if pressed.is_some() || self.glass_press.get() {
+            match (pages::pull(dx, dy, pressed.is_some(), self.layout.get().pages), pressed) {
+                (Pull::Swipe, _) => return self.begin_swipe(x),
+                (Pull::Take, Some(i)) => return self.export(i),
+                (_, Some(_)) => return,
+                _ => {}
             }
-            return;
+        }
+        if self.sliding() {
+            return; // Unter dem Zeiger ziehen gerade Symbole vorbei.
         }
         let part = self.hit(x, y);
         self.set_hover(if let Part::Tile(i) = part { Some(i) } else { None });
         let text = match part {
             Part::Tile(i) if !self.sorting.get() => self.tiles.borrow().get(i).map(|t| t.entry.clone()).map(|e| format!("{}\n{}", e.name, app().entry_location(&e))),
+            Part::Dot(page) => Some(pages::name(page, self.layout.get().pages)),
             _ => None,
         };
         tip::track(&text.unwrap_or_default());
-        if self.grip().is_some() {
-            self.repaint();
+    }
+}
+/// Punkt einer Seite: Mitte, Abstand zum nächsten und Durchmesser
+#[derive(Clone, Copy)]
+pub struct Dot {
+    pub x: f64,
+    pub y: f64,
+    gap: f64,
+    size: f64,
+}
+impl Dot {
+    fn new(page: usize, pages: usize, width: f64, height: f64, radius: f64) -> Self {
+        let room = width - 2. * EDGE.max(radius * 0.6);
+        let gap = (room / pages.max(1) as f64).min(16.);
+        Self { x: width / 2. + (page as f64 - (pages as f64 - 1.) / 2.) * gap, y: height - EDGE * 0.62, gap, size: (gap * 0.45).min(7.) }
+    }
+}
+/// Ist das Glas unten, wo die Punkte stehen, hell? Was durchscheint, zählt als mittleres Grau.
+fn bright(s: &Surface, top: usize) -> bool {
+    let (w, h) = (s.width as usize, s.height as usize);
+    let strip = &s.bytes()[(top.min(h) * w * 4)..];
+    let (mut sum, mut n) = (0., 0.);
+    for p in strip.chunks_exact(4).enumerate().filter(|(i, _)| (i % w).abs_diff(w / 2) < w / 4).map(|(_, p)| p) {
+        sum += 0.114 * p[0] as f64 + 0.587 * p[1] as f64 + 0.299 * p[2] as f64 + (255 - p[3]) as f64 / 2.;
+        n += 1.;
+    }
+    sum > 145. * n
+}
+/// Seitenanzeige unten im Glas; `at` ist die Lage in Seiten.
+pub fn draw_dots(c: &Canvas, width: f64, height: f64, radius: f64, pages: usize, at: f64, bright: bool) {
+    if pages < 2 {
+        return;
+    }
+    let (look, none) = (look(), BLACK.fade(0.));
+    for page in 0..pages {
+        let d = Dot::new(page, pages, width, height, radius);
+        let on = (1. - (page as f64 - at).abs()).clamp(0., 1.);
+        if look.contrast {
+            c.circle(d.x, d.y, d.size / 2., look.surface.mix(look.ink, on), look.ink, 1.);
+        } else {
+            let (ink, rest, full) = if bright { (BLACK, 0.24, 0.72) } else { (WHITE, 0.4, 1.) };
+            c.circle(d.x, d.y, d.size / 2., ink.fade(rest + (full - rest) * on), none, 0.);
         }
     }
 }
@@ -922,6 +1255,7 @@ fn wiggle(i: usize, t: f64) -> f64 {
     -2. + 4. * if k <= 1. { k } else { 2. - k }
 }
 const TILE: &str = "kachel";
+const DOT: &str = "seite";
 impl Source for Flyout {
     fn window(&self) -> HWND {
         self.hwnd()
@@ -942,16 +1276,32 @@ impl Source for Flyout {
             let seen = r.intersect(v);
             access::Part { id: (TILE, i), parent: None, role: Role::Button, name: tile.entry.name.clone(), help: help.clone(), r: Rect::new(b.x + r.x * k, b.y + r.y * k, r.width * k, r.height * k), hidden: seen.width <= 0. || seen.height <= 0., enabled: true, focus: true }
         };
-        tiles.iter().enumerate().map(part).collect()
+        let l = self.layout.get();
+        let dot = |page: usize| {
+            let d = self.dot(page);
+            let name = if page == self.page.get() { pages::current(page, l.pages) } else { pages::name(page, l.pages) };
+            let r = Rect::new(b.x + (d.x - d.gap / 2.) * k, b.y + (l.height - EDGE) * k, d.gap * k, EDGE * k);
+            access::Part { id: (DOT, page), parent: None, role: Role::Button, name, help: t("Blättert zu dieser Seite", "Turns to this page"), r, hidden: false, enabled: true, focus: false }
+        };
+        let dots = (0..if l.pages > 1 { l.pages } else { 0 }).map(dot);
+        tiles.iter().enumerate().map(part).chain(dots).collect()
     }
     fn focused(&self) -> Option<Id> {
         (self.focus.get() < self.tiles.try_borrow().ok()?.len()).then(|| (TILE, self.focus.get()))
     }
     fn aim(self: Rc<Self>, id: Id) {
-        self.focus.set(id.1);
-        self.step_focus(0);
+        if id.0 == TILE && id.1 < self.tiles.borrow().len() {
+            self.show_focus(id.1);
+        }
     }
     fn perform(self: Rc<Self>, id: Id, _: Deed) {
+        if id.0 == DOT {
+            return run::post(move || {
+                if !self.opening() && !self.swiping() && !self.closed.get() && !self.folding.get() {
+                    self.turn(id.1, 0.);
+                }
+            });
+        }
         let entry = self.tiles.borrow().get(id.1).map(|t| t.entry.id);
         if let Some(entry) = entry.filter(|_| !self.sorting.get()) {
             run::post(move || self.launch(entry));
@@ -971,7 +1321,7 @@ impl Window for Flyout {
                 let (x, y) = self.point();
                 let shape = match self.hit(x, y) {
                     Part::Tile(_) if self.sorting.get() => IDC_SIZEALL,
-                    Part::Tile(_) => IDC_HAND,
+                    Part::Tile(_) | Part::Dot(_) => IDC_HAND,
                     _ => IDC_ARROW,
                 };
                 unsafe {
@@ -980,6 +1330,7 @@ impl Window for Flyout {
                 return Some(LRESULT(1));
             }
             WM_ACTIVATE => {
+                self.watch_clicks();
                 if wp.0 & 0xFFFF != 0 {
                     self.leave_when_open.set(false);
                     return Some(LRESULT(0));
@@ -993,40 +1344,49 @@ impl Window for Flyout {
                     if me.busy.get() || me.is_active() || menu::is_open() || me.closed.get() {
                         return;
                     }
-                    if me.opening() { me.leave_when_open.set(true) } else { me.close() }
+                    me.leave();
                 });
+            }
+            WM_INPUT => {
+                if mouse::listening(h) && mouse::pressed(lp) {
+                    let ((x, y), me) = (sys::cursor(), self.clone());
+                    run::post(move || me.clicked(x, y));
+                }
+                return None; // Windows räumt die Meldung selbst auf.
             }
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
                 tip::hide();
+                self.watch_clicks();
                 let (x, y) = self.point();
                 self.down.set((x, y));
-                let part = self.hit(x, y);
-                self.glass_press.set(part == Part::Glass && !self.opening() && !self.sorting.get());
+                self.down_at.set(self.position());
+                if self.keys.replace(false) {
+                    self.repaint();
+                }
+                let (part, l) = (self.hit(x, y), self.layout.get());
+                self.glass_press.set(part == Part::Glass && !self.opening() && (!self.sorting.get() || l.pages > 1));
                 unsafe {
                     SetCapture(h);
                 }
                 match part {
-                    Part::Tile(i) => self.begin_press(i),
-                    Part::Glass if self.sorting.get() => self.stop_sorting(),
-                    Part::Glass => {}
-                    Part::Bar => {
-                        let Some(g) = self.grip() else { return Some(LRESULT(0)) };
-                        if y < g.y {
-                            self.scroll_to(self.scroll.get() - self.layout.get().view);
-                        } else if y >= g.bottom() {
-                            self.scroll_to(self.scroll.get() + self.layout.get().view);
-                        } else {
-                            self.bar_grab.set(Some(y - g.y));
+                    Part::Dot(page) => {
+                        if !self.opening() {
+                            self.turn(page, 0.);
                         }
                     }
+                    // Ein Griff in die laufende Seite hält sie fest. Der Klick meint dann kein Symbol.
+                    _ if !self.sorting.get() && (self.position() - self.page.get() as f64).abs() * l.width > 6. => self.begin_swipe(x),
+                    Part::Tile(i) => self.begin_press(i),
+                    Part::Glass if self.sorting.get() && l.pages < 2 => self.stop_sorting(),
+                    Part::Glass => {}
                 }
             }
             WM_LBUTTONUP => {
                 let (x, y) = self.point();
                 let part = self.hit(x, y);
                 run::cancel(self.hold.replace(0));
-                if self.bar_grab.take().is_some() {
-                    self.repaint();
+                if self.swiping() {
+                    self.release();
                 } else if self.picked.get().is_some() {
                     self.drop_picked();
                 } else if let Some(i) = self.pressed.get() {
@@ -1042,12 +1402,12 @@ impl Window for Flyout {
                 }
                 let (dx, dy) = (x - self.down.get().0, y - self.down.get().1);
                 if glass && part == Part::Glass && dx.hypot(dy) < 6. {
-                    self.close();
+                    if self.sorting.get() { self.stop_sorting() } else { self.close() }
                 }
             }
             WM_CAPTURECHANGED => {
-                self.bar_grab.set(None);
-                if self.pressed.get().is_some() {
+                self.glass_press.set(false);
+                if self.pressed.get().is_some() || self.swiping() {
                     self.cancel_press();
                 }
             }
@@ -1062,10 +1422,10 @@ impl Window for Flyout {
                 self.repaint();
                 self.arm_auto_close();
             }
-            WM_MOUSEWHEEL => {
+            WM_MOUSEWHEEL | WM_MOUSEHWHEEL => {
                 let notches = ((wp.0 >> 16) & 0xFFFF) as i16 as f64 / 120.;
-                self.scroll_to(self.scroll.get() - notches * 48.);
-                self.mouse_moved();
+                // Nach unten und nach rechts geht es zur nächsten Seite.
+                self.wheeled(if message == WM_MOUSEWHEEL { -notches } else { notches });
             }
             WM_RBUTTONUP => {
                 let (x, y) = self.point();
@@ -1083,8 +1443,8 @@ impl Window for Flyout {
                     VK_ESCAPE if self.sorting.get() => self.stop_sorting(),
                     VK_ESCAPE => self.close(),
                     VK_TAB => self.step_focus(if sys::key(VK_SHIFT) { -1 } else { 1 }),
-                    VK_RIGHT => self.step_focus(1),
-                    VK_LEFT => self.step_focus(-1),
+                    VK_RIGHT => self.arrow(1),
+                    VK_LEFT => self.arrow(-1),
                     VK_DOWN => self.step_focus(columns.max(2)),
                     VK_UP => self.step_focus(-columns.max(2)),
                     VK_RETURN | VK_SPACE if !self.sorting.get() => {

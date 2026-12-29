@@ -4,7 +4,7 @@
 
 **iPhone-style folders for Windows. In the Liquid Glass style of iOS 27.**
 
-<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.25"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
+<p align="center"><img src="docs/badges/windows.svg" alt="Windows 11"> <a href="https://github.com/Hendrik4K/DesktopBubbles/releases/latest"><img src="docs/badges/version.svg" alt="Version 26.12.29"></a> <a href="LICENSE"><img src="docs/badges/license.svg" alt="License MIT"></a> <img src="docs/badges/no-admin.svg" alt="no admin rights"> <a href="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml"><img src="https://github.com/Hendrik4K/DesktopBubbles/actions/workflows/windows.yml/badge.svg?branch=main" alt="CI"></a></p>
 
 <p align="center"><img src="docs/screenshots/desktopbubbles-demo.webp" width="820" alt="Demo: dragging the Photoshop shortcut into a bubble, opening the folder, swapping icons and closing it again"></p>
 
@@ -65,6 +65,7 @@ The app speaks German and English: switch with the language toggle in the settin
 - **Works like on your phone**<br>Click the bubble, pick the app, done. Group shortcuts, programs, folders, web links and Store apps by gaming, work, creative or whatever you like. The programs themselves stay where they are.
 - **Styles: Liquid Glass, Matte, Clear or Frosted**<br>Liquid Glass bends the real background at the edges like a lens, with adjustable strength. Frosted blurs it softly. The icons always stay sharp.
 - **Customizable folders**<br>Hold until everything wiggles, then swap icons. Folders spring open out of the preview. A color per bubble or one for all (color wheel, HEX, eyedropper), size and transparency up to 100 percent, preview 1:3 or 1:1, name on or off, light, dark or like Windows.
+- **Pages**<br>When the icons don't fit on one page, the folder gets more, with dots like on your phone. Turn pages by swiping, with the mouse wheel or the arrow keys. You set how many pages a bubble may fill.
 - **Automation**<br>Leave the folder and after a set number of seconds it shuts behind you like a door. If a program update puts its shortcut back on the desktop, it moves back into its bubble by itself.
 - **Drag & drop**<br>Into a bubble, out onto the desktop, over into another bubble.
 - **Language**<br>German and English, switched with one click in the settings.
@@ -87,16 +88,19 @@ The app speaks German and English: switch with the language toggle in the settin
 
 | Action | How |
 | --- | --- |
-| Open / close | Click the preview; Esc or a click outside closes |
+| Open / close | Click the preview; Esc or a click outside closes right away |
+| Turn pages (two or more) | Hold and swipe left or right, even on top of an icon; mouse wheel, left / right arrow key or a click on a dot |
 | Move a bubble | Drag the closed preview |
 | Add items | Drag & drop, or right-click the preview → Add |
-| Swap places | Hold an icon ½ second until everything wiggles, then drop it on another icon |
+| Swap places | Hold an icon ½ second until everything wiggles, then drop it on another icon; waiting at the left or right edge turns the page |
 | Into another bubble | Drag straight onto the other bubble without holding first |
 | Back to the desktop | Drag the icon out, or right-click → Back to desktop |
+| Dragging out with several pages | Start upward or downward, then go in any direction; or drag sideways well past the folder |
+| More room | Settings → Extra pages in the folder (default 3, so 36 icons with three columns) |
 | Remove from the group only | Right-click the icon → Remove from group (works with a broken target too) |
 | Find a bubble | Right-click the group row → Find on desktop |
 | Settings | Gear at the bottom right; click it again or use the back arrow to return |
-| Keyboard | Tab / Shift+Tab, Enter / Space; Ctrl+N creates a bubble |
+| Keyboard | Tab / Shift+Tab and up / down select, left / right turn the page (with one page: select), Enter / Space starts; Ctrl+N creates a bubble |
 
 Personal desktop shortcuts are first copied and verified, then the app removes the original from the desktop. To only copy, turn off **Settings → Remove desktop originals after adopting them**. Programs, files and folders are never moved. When returning an item, the new shortcut appears on the desktop first, only then does the entry disappear. Details: [Shortcuts and returning them](docs/SHORTCUTS.md) (German).
 

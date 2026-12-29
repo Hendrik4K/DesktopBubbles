@@ -4,7 +4,7 @@ use crate::app::{App, app};
 use crate::core::loc::english;
 use crate::core::text::{combine, ends_ic};
 use crate::core::theme::mode_color;
-use crate::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Fault, Guid, PixelRect, Res, geometry, targets};
+use crate::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Fault, Guid, PixelRect, Res, geometry, pages, targets};
 use crate::infra::json::Writer;
 use crate::infra::location::{self, DataLocation};
 use crate::infra::manager::{At, ShortcutManager};
@@ -567,6 +567,12 @@ fn general(r: &Report, a: &App) -> Res<()> {
     run::wait(50.);
     kit.press(("haken", 5));
     run::wait(50.);
+    kit.press((settings::EXTRA, 1));
+    run::wait(50.);
+    r.check("Zusätzliche Seiten lassen sich erhöhen, 45 Plätze statt 36", stored().extra_pages == 4 && pages::limit(&stored()) == 45, stored().extra_pages);
+    kit.press((settings::EXTRA, 0));
+    run::wait(50.);
+    r.check("und wieder verringern", stored().extra_pages == 3, stored().extra_pages);
     r.check("Automatisches Schließen wieder aus", !stored().auto_close_folders && stored().auto_close_seconds == 5, "");
     let slider: Id = ("transparenz", 0);
     let shown = || kit.tween(slider, "wert").map_or(0., |t| t.value());
@@ -1097,6 +1103,14 @@ fn closing(r: &Report, a: &App) -> Res<()> {
     }
     window().close();
     quiet();
+    // Ordner, dem Windows den Vordergrund verweigert hat: Der Klick daneben kommt über einen anderen Weg an.
+    let f = open(0).unwrap();
+    let area = sys::monitor_at(f.at.get().0, f.at.get().1).work;
+    f.clicked(f.at.get().0 as i32 + 30, f.at.get().1 as i32 + 30);
+    let kept = !f.folding();
+    f.clicked(area.x as i32 + 3, area.y as i32 + 3);
+    r.check("Klick auf den leeren Desktop schließt sofort, auch wenn der Ordner nie aktiv war", kept && f.folding(), "");
+    quiet();
     set(|s| (s.auto_close_folders, s.auto_close_seconds) = (true, 1));
     let f = open(0).unwrap();
     sys::pretend_cursor(Some((-30000, -30000)));
@@ -1224,8 +1238,8 @@ fn dragging(r: &Report, a: &App) -> Res<()> {
     let web = targets::create("https://example.com", Some("Website"))?;
     let kept = targets::create(&link, Some("Bleibt erhalten"))?;
     a.edit(|s| {
-        targets::add(&mut s.groups[1], web.clone())?;
-        targets::add(&mut s.groups[1], kept.clone())
+        targets::add(&s.settings, &mut s.groups[1], web.clone())?;
+        targets::add(&s.settings, &mut s.groups[1], kept.clone())
     })?;
     let path = a.return_to_desktop(two, web.id, Some(&desk))?;
     r.check("Aus Gruppe entfernen schreibt URL vor dem Entfernen auf den Desktop", std::fs::read_to_string(&path)?.contains("URL=https://example.com") && !order(two).contains(&web.id), "");
@@ -1237,7 +1251,7 @@ fn dragging(r: &Report, a: &App) -> Res<()> {
 fn menus(r: &Report, a: &App) -> Res<()> {
     let (one, _) = first();
     let missing = targets::create(&combine(&a.data, "missing-shortcut.lnk"), Some("Defekter Eintrag"))?;
-    a.edit(|s| targets::add(&mut s.groups[0], missing.clone()))?;
+    a.edit(|s| targets::add(&s.settings, &mut s.groups[0], missing.clone()))?;
     a.changed(false);
     let f = open(0).unwrap();
     let mut items = f.entry_menu(missing.id);
@@ -1915,28 +1929,77 @@ fn flows(r: &Report, a: &App) -> Res<()> {
     answer(false, &seen);
     a.restore_all();
     r.check("Verknüpfungen auf Desktop zurücklegen meldet das Ergebnis", seen.get() == 3 && files::is_file(&own), seen.get());
-    // Viele Einträge: Mausrad und Tastatur bewegen den Inhalt bis genau an die Enden
+    // Viele Einträge: Seiten mit Mausrad, Wischen, Punkten und Tastatur
+    let full = a.edit(|s| {
+        s.settings.extra_pages = 0;
+        let r = (0..90).try_for_each(|i| a.shortcuts.add(s, id, &format!("https://example.com/{i}"), false).map(|_| ()));
+        Ok((r.is_err(), s.group(id).map_or(0, |g| g.items.len())))
+    })?;
+    r.check("Volle Bubble nimmt nichts mehr an", full == (true, 9), format!("{full:?}"));
+    set(|s| s.extra_pages = 30);
     a.add_targets(id, (0..90).map(|i| format!("https://example.com/{i}")).collect(), true);
     let f = open(2).unwrap();
     let l = f.layout.get();
-    let wheel = |notches: i32| unsafe {
-        SendMessageW(f.hwnd(), WM_MOUSEWHEEL, Some(WPARAM(((notches * 120) as i16 as u16 as usize) << 16)), Some(LPARAM(0)));
+    let still = || wait_until(3000., || !f.sliding());
+    let wheel = |notches: i32| {
+        unsafe {
+            SendMessageW(f.hwnd(), WM_MOUSEWHEEL, Some(WPARAM(((notches * 120) as i16 as u16 as usize) << 16)), Some(LPARAM(0)));
+        }
+        run::wait(140.);
     };
+    sys::pretend_cursor(Some((-30000, -30000)));
     wheel(-1);
-    let one = f.scroll.get();
-    wheel(-100);
-    let end = f.scroll.get();
-    wheel(100);
-    r.check("Mausrad scrollt lange Ordner bis genau an beide Enden", l.content > l.view && one == 48. && (end - (l.content - l.view)).abs() < 0.01 && f.scroll.get() == 0., format!("{one} {end} {}", l.content - l.view));
-    for _ in 0..92 {
-        key(f.hwnd(), VK_RIGHT);
+    let one = f.page.get();
+    (0..12).for_each(|_| wheel(-1));
+    let end = f.page.get();
+    (0..12).for_each(|_| wheel(1));
+    still();
+    r.check("Mausrad blättert je Raste eine Seite bis an beide Enden", l.pages == 11 && one == 1 && end == 10 && f.page.get() == 0 && f.position() == 0., format!("{one} {end} {} von {}", f.page.get(), l.pages));
+    let (from, by) = (tile(&f, 1), 150. * f.scale.get());
+    let swipe = |way: f64| {
+        mouse(f.hwnd(), WM_LBUTTONDOWN, from.0, from.1);
+        for i in 1..=10 {
+            mouse(f.hwnd(), WM_MOUSEMOVE, from.0 + way * by * i as f64 / 10., from.1);
+            run::wait(12.);
+        }
+        let half = f.position();
+        mouse(f.hwnd(), WM_LBUTTONUP, from.0 + way * by, from.1);
+        still();
+        half
+    };
+    let half = swipe(-1.);
+    let next = f.page.get();
+    swipe(1.);
+    r.check("Wischen über einem Symbol läuft mit, blättert und startet nichts", half > 0.2 && half < 0.5 && next == 1 && f.page.get() == 0 && !f.closed() && !files::is_file(&marker), format!("{half:.2} {next} {}", f.page.get()));
+    let d = f.dot(4);
+    let at = (f.at.get().0 + d.x * f.scale.get(), f.at.get().1 + d.y * f.scale.get());
+    mouse(f.hwnd(), WM_LBUTTONDOWN, at.0, at.1);
+    mouse(f.hwnd(), WM_LBUTTONUP, at.0, at.1);
+    still();
+    r.check("Klick auf einen Punkt öffnet seine Seite", f.page.get() == 4 && !f.closed(), f.page.get());
+    for way in [VK_LEFT, VK_LEFT, VK_RIGHT] {
+        key(f.hwnd(), way);
     }
-    r.check("Tastaturauswahl bleibt beim Scrollen sichtbar", f.focus.get() == 92 && f.scroll.get() > 0., format!("{} {}", f.focus.get(), f.scroll.get()));
+    r.check("Pfeil links und rechts blättern", f.page.get() == 3, f.page.get());
+    while f.focus.get() != 0 {
+        key(f.hwnd(), VK_TAB);
+    }
+    let seen_all = (0..93).all(|i| {
+        let ok = f.focus.get() == i && f.page_of(i) == f.page.get();
+        key(f.hwnd(), VK_TAB);
+        ok
+    });
+    r.check("Tab erreicht jedes Symbol auf jeder Seite", seen_all && f.focus.get() == 0, f.focus.get());
+    holding(VK_SHIFT, || key(f.hwnd(), VK_TAB));
+    still();
+    r.check("Die Auswahl der Tastatur ist immer zu sehen", f.focus.get() == 92 && f.page.get() == 10, format!("{} {}", f.focus.get(), f.page.get()));
+    sys::pretend_cursor(None);
     let _ = picture(f.hwnd(), "flyout-long.png");
     quiet();
     answer(true, &seen);
     a.delete(id);
     r.check("Aufgeräumt: wieder zwei Gruppen", count() == 2 && seen.get() == 4, count());
+    set(|s| s.extra_pages = 3);
     let _ = std::fs::remove_file(&own);
     // Diagnosebericht
     let done: Rc<RefCell<Option<Res<String>>>> = Rc::default();

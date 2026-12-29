@@ -105,6 +105,8 @@ pub struct BubbleSettings {
     pub tile_size: f64,
     pub desktop_integration: bool,
     pub move_desktop_shortcuts: bool,
+    /// Seiten nach der ersten, die neue Einträge füllen dürfen
+    pub extra_pages: i32,
 }
 impl Default for BubbleSettings {
     fn default() -> Self {
@@ -148,6 +150,7 @@ impl Default for BubbleSettings {
             tile_size: 116.,
             desktop_integration: true,
             move_desktop_shortcuts: true,
+            extra_pages: 3,
         }
     }
 }

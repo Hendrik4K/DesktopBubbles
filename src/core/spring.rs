@@ -20,6 +20,14 @@ impl Spring {
         let damped = omega * (1. - self.damping * self.damping).sqrt();
         1. - (-decay * t).exp() * ((damped * t).cos() + decay / damped * (damped * t).sin())
     }
+    /// Abstand zur Ruhe nach `t`, wenn die Bewegung mit Abstand `x` und Geschwindigkeit `v` beginnt; nur für Dämpfung unter 1.
+    pub fn left(self, x: f64, v: f64, t: f64) -> f64 {
+        let omega = 2. * std::f64::consts::PI / self.response;
+        let decay = self.damping * omega;
+        let damped = omega * (1. - self.damping * self.damping).max(1e-6).sqrt();
+        let t = t.max(0.);
+        (-decay * t).exp() * (x * (damped * t).cos() + (v + decay * x) / damped * (damped * t).sin())
+    }
     /// Letzter Zeitpunkt mit mehr als einem halben Prozent Abstand zur Ruhe.
     pub fn settle_time(self) -> f64 {
         let (mut last, mut t) = (0., 0.);

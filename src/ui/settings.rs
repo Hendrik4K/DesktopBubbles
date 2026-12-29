@@ -10,7 +10,7 @@ use crate::app::{VERSION, app};
 use crate::core::loc::{english, t};
 use crate::core::spring::ease;
 use crate::core::theme::mode_color;
-use crate::core::{BubbleSettings, Guid, PixelRect, Res, Spring, geometry, model};
+use crate::core::{BubbleSettings, Guid, PixelRect, Res, Spring, geometry, model, pages};
 use crate::diagnostics;
 use crate::infra::{log, startup};
 use crate::win::drag::{self, DropZone};
@@ -55,6 +55,8 @@ const TABS: Id = ("reiter", 0);
 pub const SCALE: Id = ("massstab", 0);
 pub const SETTINGS: Id = ("zahnrad", 0);
 pub const LANGUAGE: Id = ("sprache", 0);
+/// Schritte für „Zusätzliche Seiten im Ordner“
+pub const EXTRA: &str = "seiten";
 const THUMB: Id = ("trennlinie", 0);
 pub const NEW_BUTTON: Id = ("neu", 0);
 const PAGE_OUT: f64 = 0.22;
@@ -1383,13 +1385,20 @@ impl Settings {
                 let icons = self.icons.borrow();
                 let none = vec![];
                 let list = self.selected.get().and_then(|g| icons.get(&g)).unwrap_or(&none);
-                for (i, image) in list.iter().enumerate() {
+                // Gezeigt wird die erste Seite, darunter wie im Ordner die Punkte.
+                let per_page = pages::size(s);
+                for (i, image) in list.iter().take(per_page).enumerate() {
                     let (column, row) = (i as i32 % s.columns, i as i32 / s.columns);
                     let at = |n: i32| 22. + n as f64 * s.tile_size + (s.tile_size - icon) / 2.;
                     if let Some(image) = image {
                         u.c.icon(image, fit(Rect::new(inner.x + at(column) * sx, inner.y + at(row) * sy, icon * sx, icon * sy), image.aspect()), 1.);
                     }
                 }
+                let radius = geometry::radius(s.corner_roundness, f.width, f.height);
+                let tint = if s.frosted() { WHITE } else { Rgba::parse(&s.color(g.as_ref())) };
+                let ground = look().surface.mix(tint, s.folder_opacity());
+                let bright = 0.299 * ground.r as f64 + 0.587 * ground.g as f64 + 0.114 * ground.b as f64 > 145.;
+                u.c.moved(r.x, r.y, || u.c.scaled(k, k, 0., 0., || super::flyout::draw_dots(u.c, f.width, f.height, radius, pages::count(list.len(), per_page), 0., bright)));
             });
             content
         });
@@ -1511,7 +1520,32 @@ impl Settings {
             u.label(&format!("{seconds} s"), Font::ui(13.), steps, Align::Center, l.ink.fade(if on { 1. } else { 0.45 }));
             u.spelled(&tr!("Ordner schließen nach {} Sekunden", "Close folders after {} seconds", seconds));
         });
-        y += row + 4. + 4.;
+        y += row + 8.;
+        // Seiten: gilt für neue Einträge, vorhandene bleiben immer
+        let label = t("Zusätzliche Seiten im Ordner", "Extra pages in the folder");
+        let room = tr!("Platz für {} Symbole", "Room for {} icons", pages::limit(s));
+        let (title, note) = (u.layout(&label, SMALL, left, Align::Left, true), u.layout(&room, Font::ui(11.), left, Align::Left, true));
+        let row = (title.height + note.height).max(32.);
+        let top_of = y + (row - title.height - note.height) / 2.;
+        u.label(&label, SMALL, Rect::new(area.x, top_of, left, title.height), Align::Left, l.ink);
+        u.label(&room, Font::ui(11.), Rect::new(area.x, top_of + title.height, left, note.height), Align::Left, l.muted);
+        let steps = Rect::new(x, y + (row - 32.) / 2., right, 32.);
+        let (extra, most) = (s.extra_pages.min(pages::most_extra(s)), pages::most_extra(s));
+        let step = |n: usize, x: f64, glyph: char, hint: String, to: i32, enabled: bool| {
+            u.icon_button((EXTRA, n), Rect::new(x, steps.y, 32., 32.), glyph, true, enabled, false, &hint, move || {
+                change(|s| s.extra_pages = to);
+                app().request_save();
+                if let Some(s) = app().settings() {
+                    s.kit.invalidate(PAGE);
+                }
+            });
+        };
+        let hint = t("Eine Seite weniger. Symbole, die schon in einer Bubble sind, bleiben alle erhalten.", "One page less. Icons already in a bubble all stay.");
+        step(0, steps.x, '\u{E738}', hint, extra - 1, extra > 0);
+        step(1, steps.right() - 32., '\u{E710}', t("Eine Seite mehr", "One page more"), extra + 1, extra < most);
+        u.label(&extra.to_string(), Font::ui(13.), steps, Align::Center, l.ink);
+        u.spelled(&tr!("Zusätzliche Seiten im Ordner: {}", "Extra pages in the folder: {}", extra));
+        y += row + 8.;
         let label = t("Bubble-Farben für alle übernehmen", "Use the bubble colors for all");
         let h = (u.layout(&label, SMALL, left - 20., Align::Left, true).height - 1.).max(15.);
         let button = u.measure(&reset, SMALL).height + 16.;

@@ -1,5 +1,27 @@
 # Änderungen
 
+## 26.12.29 · 29.12.2026
+
+**Deutsch**
+
+- Seiten im geöffneten Ordner: Passen nicht alle Symbole auf eine Seite (bei drei Spalten 9), zeigen Punkte unten die Seiten an. Bisher wurde der Ordner höher und bekam eine Bildlaufleiste.
+- Blättern durch Wischen nach links oder rechts, auch über einem Symbol, mit Mausrad, Pfeiltasten oder Klick auf einen Punkt. Nach einem Wischen startet nie ein Programm.
+- Herausziehen geht weiter ohne Haltepause. Bei mehreren Seiten nach oben oder unten losziehen oder seitlich deutlich über den Ordner hinaus. Bei einer Seite ist alles wie bisher.
+- Beim Sortieren am linken oder rechten Rand warten blättert, so lassen sich Symbole über Seiten hinweg tauschen.
+- Neu in den Einstellungen: **Zusätzliche Seiten im Ordner**, Standard 3. Ist eine Bubble voll, sagt die App das, bevor sie etwas vom Desktop nimmt. Bubbles, die schon mehr enthalten, zeigen weiter alles.
+- Ein Klick auf den leeren Desktop schließt den Ordner auch dann sofort, wenn Windows ihm beim Öffnen den Vordergrund verweigert hat. Bisher blieb er dann bis zum automatischen Schließen offen.
+- Die Auswahl mit der Tastatur hat jetzt einen sichtbaren Rahmen.
+
+**English**
+
+- Pages in the open folder: when the icons don't fit on one page (9 with three columns), dots at the bottom show the pages. Until now the folder grew taller and got a scroll bar.
+- Turn pages by swiping left or right, even on top of an icon, with the mouse wheel, the arrow keys or a click on a dot. A swipe never starts a program.
+- Dragging an icon out still works without holding first. With several pages, start upward or downward, or drag sideways well past the folder. With one page everything works as before.
+- While sorting, waiting at the left or right edge turns the page, so icons can be swapped across pages.
+- New in the settings: **Extra pages in the folder**, default 3. When a bubble is full, the app says so before it takes anything off the desktop. Bubbles that already hold more still show everything.
+- A click on the empty desktop now closes the folder right away even if Windows refused to bring it to the foreground when it opened. Until now it stayed open until the automatic closing.
+- The keyboard selection now has a visible frame.
+
 ## 26.12.25 · 25.12.2026
 
 **Deutsch**

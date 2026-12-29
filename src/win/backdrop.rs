@@ -266,6 +266,10 @@ pub fn capture(bounds: PixelRect) -> Option<Sample> {
     if w as i64 * h as i64 > 4_000_000 {
         return None;
     }
+    if let Some(p) = PRETEND.lock().unwrap().as_ref() {
+        let all = sys::virtual_screen();
+        return Some(Sample { pixels: crop(p, area.left - all.left, area.top - all.top, w, h), x: area.left, y: area.top });
+    }
     let dib = Dib::new(w, h)?;
     unsafe {
         let screen = GetDC(None);

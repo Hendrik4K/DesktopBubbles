@@ -1,7 +1,8 @@
 //! Ziele der Einträge: Pfade, Webadressen, Store-Apps und verwaltete Verknüpfungen.
 use super::fault::{Fault, Res};
 use super::loc::t;
-use super::model::{AppEntry, BubbleGroup, Guid};
+use super::model::{AppEntry, BubbleGroup, BubbleSettings, Guid};
+use super::pages;
 use super::text::{eq_ic, fully_qualified, starts_ic, stem};
 
 pub const APPS_PREFIX: &str = "shell:AppsFolder\\";
@@ -73,12 +74,12 @@ pub fn create(target: &str, name: Option<&str>) -> Res<AppEntry> {
     };
     Ok(AppEntry { target, name, ..Default::default() })
 }
-pub fn add(group: &mut BubbleGroup, entry: AppEntry) -> Res<bool> {
-    if group.items.len() >= 300 {
-        return Err(Fault::operation(t("Eine Gruppe kann höchstens 300 Einträge enthalten.", "A group can hold at most 300 entries.")));
-    }
+pub fn add(settings: &BubbleSettings, group: &mut BubbleGroup, entry: AppEntry) -> Res<bool> {
     if group.items.iter().any(|e| eq_ic(&e.target, &entry.target)) {
         return Ok(false);
+    }
+    if group.items.len() >= pages::limit(settings) {
+        return Err(pages::full(settings));
     }
     group.items.push(entry);
     Ok(true)

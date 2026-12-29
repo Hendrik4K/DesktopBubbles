@@ -1,6 +1,6 @@
 # Prüfstand
 
-Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05.3 (C#, .NET 8, WPF). Stand: 24.12.2026.
+Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05.3 (C#, .NET 8, WPF). Stand: 29.12.2026.
 
 **Zeichen**
 
@@ -11,8 +11,9 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 | △ | gebaut, verhält sich etwas anders als das Original |
 | ✗ | fehlt |
 
-**Belege:** S = Selbsttest der laufenden App (254 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
+**Belege:** S = Selbsttest der laufenden App (262 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kamen nicht zum Einsatz.
+Vollständig lief er zuletzt mit 26.12.25 (254 Prüfungen). Die mit 26.12.29 geänderten und neuen Prüfungen zu Seiten, Einstellung und Schließen sind darin noch nicht gelaufen; belegt sind diese Punkte bisher durch T.
 
 ## 1. Bubbles auf dem Desktop
 
@@ -38,13 +39,18 @@ Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen
 | Federbewegung aus der Miniatur, fliegende Symbole, Umkehr mitten in der Bewegung | ✔ | S; gleiche Federwerte wie im Original |
 | Mittig über der Bubble, immer im Arbeitsbereich | ✔ | S |
 | Schließen: Esc, Klick daneben, leere Stelle, Fokuswechsel | ✔ | S |
+| Klick daneben schließt auch, wenn Windows dem Ordner den Vordergrund verweigert | ✔ | T auf einem eigenen Windows-Desktop, der den Vordergrund immer verweigert; im Original nicht vorhanden △; mit echter Maus ○ |
 | Automatisch schließen nach 1–120 s ohne Maus | ✔ | S |
 | Halten (500 ms) → Sortieren mit Wackeln, zwei Plätze tauschen, Esc beendet zuerst das Sortieren | ✔ | S |
-| Tab, Pfeiltasten, Leertaste | ✔ | S |
+| Tab, Pfeiltasten, Leertaste | ✔ | S; links und rechts blättern bei mehreren Seiten △ |
 | Umschalt+Tab, Enter | ✔ | S |
 | Symbolmenü: Starten, Zurück zum Desktop, Aus Gruppe löschen | ✔ | S |
 | Größe, Rundung, Transparenz bis 100 % | ✔ | S, B |
-| Scrollen bei vielen Einträgen, zwei Spalten neben der Scrollleiste wie im Original | ✔ | S mit 93 Einträgen; Spaltenzahl aus dem Quelltext abgeleitet |
+| Seiten mit Punkten statt Bildlaufleiste: Mausrad, Punkte, Pfeiltasten, Tab über alle Seiten | △ | T mit 31 Einträgen, S mit 93; das Original scrollt |
+| Wischen läuft mit, rastet ein, federt am Ende, startet nichts; senkrecht oder weit hinaus zieht heraus | ✔ | T; mit echter Maus und Touch ○ |
+| Sortieren über Seitengrenzen: am Rand warten blättert | ✔ | T |
+| Grenze für neue Einträge, Desktop-Original bleibt bei voller Bubble liegen, übervolle und alte Daten laden vollständig | ✔ | T |
+| Seiten bei hohem Kontrast, 150 und 200 % Skalierung und auf kleinen Bildschirmen | ✔ | T mit vorgegebenen Werten und Bildern; auf einem echten Bildschirm dieser Art ○ |
 
 ## 3. Aussehen
 

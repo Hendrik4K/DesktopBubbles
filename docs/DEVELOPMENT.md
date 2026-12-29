@@ -23,13 +23,13 @@ Was geprüft ist und was nicht, steht in [TESTS.md](TESTS.md), der Installer in 
 
 | Ordner | Aufgabe |
 | --- | --- |
-| `src/core` | Gruppen, Einstellungen, Farben, Geometrie, Bewegung, Sprache; ohne Windows-Fenster |
+| `src/core` | Gruppen, Einstellungen, Seiten, Farben, Geometrie, Bewegung, Sprache; ohne Windows-Fenster |
 | `src/infra` | `groups.json` lesen und schreiben, Verknüpfungen sichern und zurückgeben, Sicherungen, Autostart |
 | `src/win` | Windows: Zeichnen, Glas, Ziehen und Ablegen, Shell, Desktop, Bedienungshilfen, Update-Suche |
 | `src/ui` | Miniatur, Ordner, Verwaltung, Farbauswahl, Menüs, Infobereich |
 | `src/app.rs`, `src/start.rs` | Zusammenspiel, Start und Startschalter; `VERSION` steht in `app.rs` |
 | `src/smoke.rs` | Selbsttest der laufenden App |
-| `tests` | Automatische Tests für Datenformat, Farben, Geometrie und Verknüpfungen |
+| `tests` | Automatische Tests für Datenformat, Farben, Geometrie, Seiten und Verknüpfungen |
 | `tools` | Installer, Installer-Test, Versionsnummer, Release-Dateien |
 
 Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniaturen gehören dem Desktop, liegen hinter normalen Fenstern und nehmen keinen Fokus. Gezeichnet wird mit Direct2D in durchscheinende Ebenenfenster, nur bei Änderungen und während einer Bewegung.
@@ -41,7 +41,10 @@ Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniatur
 - `groups.json` hat Schema 6. Unbekannte Versionen ablehnen, Umstellungen mit Testdaten prüfen, Sicherungen erhalten.
 - Die Glasfläche geschlossener Bubbles kommt aus dem Desktopbild in `src/win/backdrop.rs`. Wer etwas ergänzt, das den Desktop verändert, ruft `App::desktop_changed` auf.
 - Kein dauernd laufender Timer, keine Hooks, keine Eingriffe in den Explorer, nichts dauerhaft im Vordergrund.
+- Der offene Ordner schließt beim Klick daneben über `WM_ACTIVATE`. Verweigert Windows ihm den Vordergrund, kommt diese Meldung nie. Nur dann und nur solange er offen ist, lässt er sich Mausknöpfe über Raw Input melden (`src/win/mouse.rs`).
+- Seitenaufteilung, Grenze und die Regel für Wischen gegen Herausziehen stehen in `src/core/pages.rs`. Die Grenze gilt nur für neue Einträge und wird geprüft, bevor eine Verknüpfung kopiert oder entfernt wird. Gezeigt wird immer alles.
 - Namen für Bildschirmleser erhalten, hohen Kontrast und reduzierte Bewegung beachten.
+- `tests/seiten.rs` und `tests/spiegelung.rs` öffnen echte Fenster auf einem eigenen, unsichtbaren Windows-Desktop und stören niemanden. Mit `DB_BILDER=<Ordner>` speichert `seiten.rs` Bilder des Ordners.
 - Automatische Tests starten keine Programme des Nutzers und ändern weder Autostart noch echte Verknüpfungen.
 - Installeränderungen mit `tools/Test-Installer.ps1` in einer frisch gebauten Fixture prüfen.
 - Nur verbreitete Pakete verwenden, `Cargo.lock` mit einchecken.

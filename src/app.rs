@@ -24,7 +24,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const VERSION: &str = "26.12.25";
+pub const VERSION: &str = "26.12.29";
 pub const REPOSITORY: &str = "https://github.com/Hendrik4K/DesktopBubbles";
 const NONE: u32 = 0;
 const COPY: u32 = 1;
@@ -711,7 +711,10 @@ impl App {
             self.close_flyout();
         }
         let Some(entry) = crate::ui::picker::pick(self.settings_window()) else { return };
-        let result = self.edit(|s| s.group_mut(group).map_or(Ok(false), |g| targets::add(g, entry)));
+        let result = self.edit(|s| {
+            let settings = s.settings.clone();
+            s.group_mut(group).map_or(Ok(false), |g| targets::add(&settings, g, entry))
+        });
         if let Err(e) = result {
             sys::error(&e);
         }

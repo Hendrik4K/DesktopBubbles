@@ -3,7 +3,7 @@ use super::vault::{ParkedShortcut, ShortcutVault};
 use crate::core::loc::t;
 use crate::core::model::{AppEntry, BubbleState, Guid};
 use crate::core::text::eq_ic;
-use crate::core::{Fault, Kind, Res, targets};
+use crate::core::{Fault, Kind, Res, pages, targets};
 use std::rc::Rc;
 
 pub type Persist = Box<dyn Fn(&mut BubbleState) -> Res<()>>;
@@ -53,8 +53,9 @@ impl ShortcutManager {
         if old && !force {
             return Ok(None);
         }
-        if !old && state.groups[g].items.len() >= 300 {
-            return Err(Fault::operation(t("Maximal 300 Einträge pro Gruppe.", "At most 300 entries per group.")));
+        // Vor der Kopie und lange vor dem Entfernen des Originals
+        if !old && state.groups[g].items.len() >= pages::limit(&state.settings) {
+            return Err(pages::full(&state.settings));
         }
         let prepared = self.vault.prepare(&source, state.settings.move_desktop_shortcuts || force)?;
         entry.target = prepared.target.clone();
@@ -127,14 +128,15 @@ impl ShortcutManager {
         let target = group_index(state, destination).ok_or_else(gone)?;
         let entry: AppEntry = state.groups[source].entry(at.entry).cloned().ok_or_else(gone)?;
         let before = state.clone();
+        let limit = pages::limit(&state.settings);
         if source == target {
             let last = state.groups[source].items.len() - 1;
             targets::move_to(&mut state.groups[source], at.entry, index.unwrap_or(last));
         } else {
             let d = &mut state.groups[target];
             if !d.items.iter().any(|e| eq_ic(&e.target, &entry.target)) {
-                if d.items.len() >= 300 {
-                    return Err(Fault::operation(t("Die Ziel-Bubble ist voll.", "The target bubble is full.")));
+                if d.items.len() >= limit {
+                    return Err(pages::full(&state.settings));
                 }
                 let i = index.unwrap_or(d.items.len()).min(d.items.len());
                 d.items.insert(i, entry);

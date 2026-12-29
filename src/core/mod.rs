@@ -5,6 +5,7 @@ pub mod fault;
 pub mod geometry;
 pub mod loc;
 pub mod model;
+pub mod pages;
 pub mod spring;
 pub mod targets;
 pub mod text;

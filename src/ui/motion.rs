@@ -31,7 +31,20 @@ pub struct Track {
     mini: Rect,
     last: Rect,
     in_miniature: bool,
+    /// Nur in der Miniatur zu sehen, weil es im Ordner auf einer anderen Seite liegt
+    only_miniature: bool,
     delay: f64,
+}
+impl Track {
+    /// Deckkraft beim Öffnen
+    fn shown_opening(&self, t: f64) -> f64 {
+        let in_folder = (t / EXTRA_FADE).clamp(0., 1.);
+        match (self.in_miniature, self.only_miniature) {
+            (true, true) => 1. - in_folder,
+            (true, false) => 1.,
+            _ => in_folder,
+        }
+    }
 }
 enum Way {
     Open,
@@ -85,14 +98,16 @@ pub fn path(a: Rect, b: Rect) -> Rect {
 }
 
 impl Motion {
-    /// `icons`: Nummer im Ordner, Bild und Endlage
-    pub fn new(open: bool, from: Rect, to: Rect, radii: (f64, f64), grid: Grid, icons: Vec<(usize, Rc<Icon>, Rect)>) -> Self {
+    /// `icons`: Nummer im Ordner, Bild und Endlage; ohne Endlage liegt das Symbol auf einer anderen Seite.
+    pub fn new(open: bool, from: Rect, to: Rect, radii: (f64, f64), grid: Grid, icons: Vec<(usize, Rc<Icon>, Option<Rect>)>) -> Self {
         let (cx, cy) = from.center();
         let mut tracks: Vec<Track> = icons
             .into_iter()
             .map(|(i, icon, r)| {
                 let aspect = icon.aspect();
-                Track { mini: if i < 9 { fit(grid.cell(from, i), aspect) } else { point(from) }, last: fit(r, aspect), in_miniature: i < 9, delay: 0., icon }
+                // Was der Ordner gerade nicht zeigt, wächst mit dem Glas mit und blendet dabei aus.
+                let last = r.unwrap_or_else(|| Grid { pad: grid.pad * 3., border: grid.border, inset: grid.inset * 3. }.cell(to, i));
+                Track { mini: if i < 9 { fit(grid.cell(from, i), aspect) } else { point(from) }, last: fit(last, aspect), in_miniature: i < 9, only_miniature: r.is_none(), delay: 0., icon }
             })
             .collect();
         // Die nächsten Symbole starten zuerst; so faltet sich das Raster von der Miniatur aus auf.
@@ -132,7 +147,7 @@ impl Motion {
             .map(|k| {
                 let local = t - k.delay;
                 let (a, b, c) = icon_springs(local);
-                (a, b, c, if k.in_miniature { 1. } else { (local / EXTRA_FADE).clamp(0., 1.) })
+                (a, b, c, k.shown_opening(local))
             })
             .collect();
         self.way = Way::Back { x: GLASS_X.value(t), y: GLASS_Y.value(t), icons };
@@ -146,13 +161,17 @@ impl Motion {
             (lerp(self.from, self.to, x, y), self.from_radius + (self.to_radius - self.from_radius) * p.clamp(0., 1.), p.clamp(0., 1.))
         };
         let start = |k: &Track| if k.in_miniature { k.mini } else { point(self.from) };
-        let leaving = |k: &Track| if k.in_miniature { 1. } else { (1. - t / EXTRA_FADE).clamp(0., 1.) };
+        let leaving = |k: &Track| match (k.in_miniature, k.only_miniature) {
+            (true, true) => if last { 1. } else { ((t - EXTRA_FADE) / EXTRA_FADE).clamp(0., 1.) },
+            (true, false) => 1.,
+            _ => (1. - t / EXTRA_FADE).clamp(0., 1.),
+        };
         let close = |s: Spring| if last { 0. } else { 1. - s.value(t) };
         let ((glass, radius, p), icons) = match &self.way {
             Way::Open => {
                 let icons = self.tracks.iter().map(|k| {
                     let local = t - k.delay;
-                    let shown = if k.in_miniature || last { 1. } else { (local / EXTRA_FADE).clamp(0., 1.) };
+                    let shown = k.shown_opening(if last { f64::MAX } else { local });
                     (if last { k.last } else { travel(start(k), k.last, icon_springs(local)) }, shown)
                 });
                 (if last { glass(1., 1.) } else { glass(GLASS_X.value(t), GLASS_Y.value(t)) }, icons.collect())
@@ -163,7 +182,7 @@ impl Motion {
             }
             Way::Back { x, y, icons } => {
                 let q = close(CLOSE_ICON);
-                let icons = self.tracks.iter().zip(icons).map(|(k, s)| (travel(start(k), k.last, (s.0 * q, s.1 * q, s.2 * q)), s.3 * leaving(k)));
+                let icons = self.tracks.iter().zip(icons).map(|(k, s)| (travel(start(k), k.last, (s.0 * q, s.1 * q, s.2 * q)), if k.only_miniature { s.3.max(leaving(k)) } else { s.3 * leaving(k) }));
                 (glass(x * close(CLOSE_X), y * close(CLOSE_Y)), icons.collect())
             }
         };

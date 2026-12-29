@@ -34,6 +34,11 @@ thread_local!(static PRETEND: std::cell::Cell<Option<(i32, i32)>> = const { std:
 pub fn pretend_cursor(at: Option<(i32, i32)>) {
     PRETEND.with(|p| p.set(at));
 }
+thread_local!(static CONTRAST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+/// Für Prüfläufe: hoher Kontrast, ohne die Windows-Einstellung anzufassen
+pub fn pretend_contrast(on: bool) {
+    CONTRAST.with(|c| c.set(on));
+}
 pub fn cursor() -> (i32, i32) {
     if let Some(p) = PRETEND.with(|p| p.get()) {
         return p;
@@ -97,6 +102,9 @@ pub fn transparency() -> bool {
     personalize(w!("EnableTransparency")) != Some(0)
 }
 pub fn high_contrast() -> bool {
+    if CONTRAST.with(|c| c.get()) {
+        return true;
+    }
     let mut hc = HIGHCONTRASTW { cbSize: size_of::<HIGHCONTRASTW>() as u32, ..Default::default() };
     unsafe { SystemParametersInfoW(SPI_GETHIGHCONTRAST, hc.cbSize, Some((&raw mut hc).cast()), Default::default()).is_ok() && hc.dwFlags.contains(HCF_HIGHCONTRASTON) }
 }

@@ -5,7 +5,7 @@ use crate::core::geometry::radius;
 use crate::core::loc::t;
 use crate::core::model::{BubbleGroup, BubbleState, Guid};
 use crate::core::text::{directory, full_path};
-use crate::core::{Fault, Res, targets};
+use crate::core::{Fault, Res, pages, targets};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 
@@ -157,7 +157,7 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
     }
     let mut ids = HashSet::new();
     for g in &mut state.groups {
-        if !ids.insert(g.id) || g.id == Guid::EMPTY || g.items.len() > 300 {
+        if !ids.insert(g.id) || g.id == Guid::EMPTY || g.items.len() > pages::MOST {
             return Err(Fault::data(t("Ungültige oder doppelte Gruppe.", "Invalid or duplicate group.")));
         }
         g.name = clean_name(&g.name);
@@ -225,6 +225,7 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
     s.tile_size = within(s.tile_size, 76., 160., 116.);
     s.miniature_size = within(s.miniature_size, 48., 144., 76.);
     s.columns = s.columns.clamp(2, 8);
+    s.extra_pages = s.extra_pages.clamp(0, 49);
     s.bubble_corner_radius = radius(s.corner_roundness, s.miniature_size, s.miniature_size);
     let folder = s.columns as f64 * s.tile_size + 48.;
     s.window_corner_radius = radius(s.corner_roundness, folder, folder);
