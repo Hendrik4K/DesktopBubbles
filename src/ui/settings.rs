@@ -148,6 +148,32 @@ pub fn edition() -> String {
     format!("{VERSION} B")
 }
 
+const FLAG: (f64, f64) = (21., 14.);
+/// Britische oder deutsche Flagge. Gezeichnet, weil Windows Flaggen-Emojis nur als Buchstaben zeigt.
+fn flag(c: &Canvas, r: Rect, british: bool) {
+    let (red, blue) = (Rgba::argb(0xFFC8102E), Rgba::argb(0xFF012169));
+    c.layer(r, Some(3.), 1., None, || {
+        if british {
+            let (x, y) = r.center();
+            c.fill(r, 0., &blue.into());
+            for (thickness, color) in [(3., WHITE), (1.1, red)] {
+                c.line((r.x, r.y), (r.right(), r.bottom()), thickness, color);
+                c.line((r.x, r.bottom()), (r.right(), r.y), thickness, color);
+            }
+            for (thickness, color) in [(5., WHITE), (3., red)] {
+                c.fill(Rect::new(x - thickness / 2., r.y, thickness, r.height), 0., &color.into());
+                c.fill(Rect::new(r.x, y - thickness / 2., r.width, thickness), 0., &color.into());
+            }
+        } else {
+            let third = r.height / 3.;
+            for (i, color) in [0xFF000000, 0xFFDD0000, 0xFFFFCE00].into_iter().enumerate() {
+                c.fill(Rect::new(r.x, r.y + i as f64 * third, r.width, third), 0., &Rgba::argb(color).into());
+            }
+        }
+    });
+    // Feiner Rand, damit sich Schwarz und Weiß vom Fenster abheben
+    c.stroke(r.inset(0.5), 2.5, 1., &look().ink.fade(0.28).into());
+}
 /// Zeile einer Karte über die ganze Breite
 struct Row {
     title: String,
@@ -580,10 +606,12 @@ impl Settings {
         });
         // Zeigt die Sprache, zu der man wechselt.
         let (word, hint) = if english() { ("Deutsch", "Auf Deutsch umstellen") } else { ("English", "Switch to English") };
-        let width = u.measure(word, NOTE).width + 24.;
+        let width = u.measure(word, NOTE).width + 24. + 8. + FLAG.0;
         let r = Rect::new(w - 46. - width, 6., width, 32.);
         u.sheen(LANGUAGE, r, 8., 0.8);
-        u.label(word, NOTE, r, Align::Center, l.muted);
+        u.label(word, NOTE, Rect::new(r.x + 12., r.y, r.width, r.height), Align::Left, l.muted);
+        // Wort und Flagge gehören zusammen: beide nennen das Ziel.
+        flag(u.c, Rect::new(r.right() - 12. - FLAG.0, r.center().1 - FLAG.1 / 2., FLAG.0, FLAG.1), !english());
         u.click(LANGUAGE, r, hint, || run::post(|| app().set_language(if english() { "de" } else { "en" })));
         u.means(LANGUAGE, Role::Button, hint);
         let me = Rc::downgrade(self);
