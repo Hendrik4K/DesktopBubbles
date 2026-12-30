@@ -120,8 +120,8 @@ pub struct Settings {
     /// Versatz der Bubble-Leiste und sein Ziel
     slide: Cell<(f64, f64)>,
     pull: Cell<Option<Pull>>,
-    /// Bubble, deren Name gerade in der Leiste bearbeitet wird
-    naming: RefCell<Option<(Guid, Rc<Field>)>>,
+    /// Umbenennen in der Leiste: Bubble, Feld und der Name zu Beginn
+    naming: RefCell<Option<(Guid, Rc<Field>, String)>>,
     shown_focus: Cell<Option<Id>>,
     grab: Cell<Option<(f64, f64)>>,
     startup: Cell<(bool, bool)>,
@@ -334,9 +334,12 @@ impl Settings {
     }
     pub fn close(self: &Rc<Self>) {
         self.end_naming(true);
-        if self.closed.replace(true) {
+        if self.closed.get() {
             return;
         }
+        self.cancel_colors();
+        self.kit.finish_sliders();
+        self.closed.set(true);
         let h = self.hwnd();
         let k = self.kit.scale();
         let at = if unsafe { IsIconic(h).as_bool() || IsZoomed(h).as_bool() } {
@@ -356,7 +359,6 @@ impl Settings {
             s.settings_window_top = Some(at.y / k);
             s.settings_window_version = Some(edition());
         });
-        self.cancel_colors();
         self.meter.stop();
         self.kit.closed.set(true);
         menu::tip::hide();
@@ -487,8 +489,8 @@ impl Settings {
     pub fn select(self: &Rc<Self>, g: Guid) {
         if self.selected.get() != Some(g) {
             self.cancel_colors();
+            self.kit.finish_sliders();
             self.selected.set(Some(g));
-            self.kit.drop_sliders();
             self.appear(ICONS);
         }
         // Wer eine Bubble wählt, will sie sehen.
@@ -502,6 +504,7 @@ impl Settings {
     }
     pub fn select_scope(self: &Rc<Self>, scope: Scope) {
         self.cancel_colors();
+        self.kit.finish_sliders();
         let old = self.page_id();
         let before = self.scope.replace(scope);
         if before == scope {
@@ -543,12 +546,29 @@ impl Settings {
     pub fn slid(&self) -> f64 {
         self.slide.get().0
     }
+    /// So weit ist die Leiste gerollt zu sehen. Der gemerkte Wert kann größer sein, wenn das Fenster breiter wurde
+    /// oder Bubbles verschwunden sind.
+    fn offset(&self, p: &Strip) -> f64 {
+        self.slid().clamp(0., p.room)
+    }
+    /// Die Bubble der Leiste an einer Bildschirmstelle
+    pub fn bubble_at(&self, x: i32, y: i32) -> Option<Guid> {
+        let k = self.kit.scale();
+        let (x, y) = menu::to_client(self.hwnd(), x, y);
+        let p = self.strip_place();
+        if !p.view.contains(x / k, y / k) {
+            return None;
+        }
+        let i = ((x / k - p.view.x + self.offset(&p)) / p.item) as usize;
+        app().state.borrow().groups.get(i).map(|g| g.id)
+    }
     /// Ziehen der Leiste; liefert, ob das Ereignis dazu gehört und kein Klick mehr ist.
     fn pull(self: &Rc<Self>, e: Event) -> bool {
-        let room = self.strip_place().room;
+        let p = self.strip_place();
+        let room = p.room;
         match (e, self.pull.get()) {
             (Event::Down(x, _), _) => {
-                let at = self.slid().clamp(0., room);
+                let at = self.offset(&p);
                 self.slide.set((at, at));
                 self.pull.set(Some(Pull { x, from: at, last: (x, now()), speed: 0., moved: false }));
             }
@@ -594,21 +614,22 @@ impl Settings {
         let Some((i, name)) = found else { return };
         let field = Field::new(&name, 80);
         field.select_all();
-        *self.naming.borrow_mut() = Some((id, field));
+        *self.naming.borrow_mut() = Some((id, field, name));
         self.kit.set_focus(Some(NAME));
         self.reveal(i);
         self.kit.invalidate(STRIP);
     }
-    /// Beendet das Umbenennen; ein leerer Name ändert nichts.
+    /// Beendet das Umbenennen. Ein leerer oder unveränderter Name ändert nichts, auch wenn die Bubble inzwischen
+    /// anderswo umbenannt wurde.
     pub fn end_naming(self: &Rc<Self>, keep: bool) {
-        let Some((id, field)) = self.naming.borrow_mut().take() else { return };
+        let Some((id, field, old)) = self.naming.borrow_mut().take() else { return };
         let found = app().state.borrow().groups.iter().enumerate().find(|(_, g)| g.id == id).map(|(i, g)| (i, g.name.clone()));
         let name = field.get();
         if self.kit.focus() == Some(NAME) {
             self.kit.set_focus(found.as_ref().map(|f| ("gruppe", f.0)));
         }
         self.kit.invalidate(STRIP);
-        if keep && !name.trim().is_empty() && found.is_some_and(|f| f.1 != name) {
+        if keep && !name.trim().is_empty() && name != old && found.is_some_and(|f| f.1 != name) {
             app().rename_to(id, &name);
         }
     }
@@ -617,7 +638,7 @@ impl Settings {
     /// Verbindet Bubble und Ordner mit den Werten des ausgewählten Teils oder trennt sie.
     pub fn toggle_link(self: &Rc<Self>) {
         self.cancel_colors();
-        self.kit.drop_sliders();
+        self.kit.finish_sliders();
         let a = app();
         {
             let mut state = a.state.borrow_mut();
@@ -657,6 +678,7 @@ impl Settings {
         if self.panel.borrow().is_some() {
             return;
         }
+        self.kit.finish_sliders();
         let s = stored();
         self.editing.set(tint);
         let opacity = (tint == Tint::Mode).then_some(if look().dark { s.dark_mode_opacity } else { s.light_mode_opacity });
@@ -674,7 +696,6 @@ impl Settings {
         };
         *self.panel.borrow_mut() = Some(ColorPanel::new(&self.stored_color(tint), opacity, edited, cancel));
         self.kit.reset_scroll(COLORS);
-        self.kit.drop_sliders();
         self.kit.set_focus(Some(color::WHEEL));
         self.refresh_draft();
         self.aim(&self.tight, 1.);
@@ -1200,7 +1221,7 @@ impl Settings {
         let me = Rc::downgrade(self);
         u.switch(OWN_SIZE, inner(b), &label, own, one.is_some(), &hint, move |on| {
             if let Some(me) = me.upgrade() {
-                me.kit.drop_sliders();
+                me.kit.finish_sliders();
             }
             {
                 let a = app();
@@ -1402,10 +1423,11 @@ impl Settings {
         let l = look();
         u.c.fill(Rect::new(1., h - STRIP_HEIGHT, w - 2., 1.), 0., &l.line.fade(0.7).into());
         let p = self.strip_place();
-        let offset = self.slid().clamp(0., p.room);
-        // Mit der Tastatur ausgewählt, aber außer Sicht: hinrollen
+        let offset = self.offset(&p);
+        // Mit der Tastatur ausgewählt, aber außer Sicht: hinrollen. Unter der gedrückten Maus bleibt die Leiste
+        // stehen, sonst läge beim Loslassen eine andere Bubble unter dem Zeiger.
         let focus = self.kit.focus();
-        if self.shown_focus.replace(focus) != focus && let Some(("gruppe", i)) = focus {
+        if self.shown_focus.replace(focus) != focus && self.pull.get().is_none() && let Some(("gruppe", i)) = focus {
             let me = self.clone();
             run::post(move || me.reveal(i));
         }
@@ -1705,15 +1727,7 @@ impl Window for Settings {
 struct Zone(Weak<Settings>);
 impl Zone {
     fn group(&self, x: i32, y: i32) -> Option<Guid> {
-        let s = self.0.upgrade()?;
-        let k = s.kit.scale();
-        let (x, y) = menu::to_client(s.hwnd(), x, y);
-        let p = s.strip_place();
-        if !p.view.contains(x / k, y / k) {
-            return None;
-        }
-        let i = ((x / k - p.view.x + s.slid()) / p.item) as usize;
-        app().state.borrow().groups.get(i).map(|g| g.id)
+        self.0.upgrade()?.bubble_at(x, y)
     }
 }
 impl DropZone for Zone {

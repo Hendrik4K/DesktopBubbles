@@ -19,7 +19,7 @@ Ordner wie auf dem Smartphone, nur für deinen PC. Pack all deine Launcher oder 
   </tr>
   <tr>
     <td width="34%" valign="middle"><img src="docs/screenshots/desktopbubbles-before-after.gif" width="100%" alt="Desktop aufräumen: sieben einzelne Gaming-Launcher landen in einem kompakten App-Ordner, der per Klick seine Verknüpfungen zeigt"></td>
-    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="Zwei transparente Desktop-Ordner neben der Verwaltung mit Gruppenliste und Reglern für Transparenz, Größe und runde Ecken"></td>
+    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="Eine große und eine kleine Bubble auf dem Desktop neben den Einstellungen mit Vorschau, Reglern und Bubble-Leiste"></td>
   </tr>
 </table>
 
@@ -77,7 +77,7 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 <summary><b>📷 Mehr Bilder</b></summary>
 
 <!-- Platz für weitere GIFs: Kette verbinden und trennen, Farbwähler mit Pipette, Sprachschalter, Messleiste -->
-<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles mit Liquid Glass auf einem Windows-11-Desktop: gläserne App-Ordner mit Gaming-Launchern und Adobe-Apps, daneben die Verwaltung"></p>
+<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles mit Liquid Glass auf einem Windows-11-Desktop: ein geöffneter gläserner Ordner mit Gaming-Launchern und eine Bubble mit Adobe-Apps, daneben die Einstellungen"></p>
 
 </details>
 

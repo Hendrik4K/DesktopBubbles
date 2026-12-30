@@ -19,7 +19,7 @@ Folders like on your phone, just for your PC. Pack all your launchers or creativ
   </tr>
   <tr>
     <td width="34%" valign="middle"><img src="docs/screenshots/desktopbubbles-before-after.gif" width="100%" alt="Tidying the desktop: seven separate game launchers end up in one compact app folder that shows its shortcuts with a click"></td>
-    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="Two transparent desktop folders next to the settings window with the group list and sliders for transparency, size and rounded corners"></td>
+    <td width="66%" valign="middle"><img src="docs/screenshots/desktopbubbles-desktop-settings.png" width="100%" alt="A large and a small bubble on the desktop next to the settings window with a preview, sliders and the bubble strip"></td>
   </tr>
 </table>
 
@@ -79,7 +79,7 @@ The app speaks German and English: switch with the language toggle in the settin
 <summary><b>📷 More pictures</b></summary>
 
 <!-- Room for more GIFs: linking and separating with the chain, color picker with eyedropper, language toggle, measurement bar -->
-<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles with Liquid Glass on a Windows 11 desktop: glass app folders with game launchers and Adobe apps, next to the settings window"></p>
+<p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles with Liquid Glass on a Windows 11 desktop: an open glass folder with game launchers and a bubble with Adobe apps, next to the settings window"></p>
 
 </details>
 

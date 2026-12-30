@@ -16,7 +16,8 @@ use crate::win::run::{self, Window};
 use crate::win::{glass, mouse, shell, sys};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::Accessibility::{UIA_CONTROLTYPE_ID, UIA_WindowControlTypeId};
 use windows::Win32::UI::Controls::WM_MOUSELEAVE;
@@ -674,7 +675,19 @@ impl Flyout {
         (0..n).find(|i| self.view().contains(x, y) && self.tile_rect(*i).contains(x, y))
     }
     fn point(&self) -> (f64, f64) {
-        let ((x, y), (l, t), k) = (sys::cursor(), self.at.get(), self.scale.get());
+        self.inside(sys::cursor())
+    }
+    /// Wo der Zeiger war, als die Meldung entstand. Nach einem Stocken steht er längst woanders.
+    fn sent(&self, lp: LPARAM) -> (f64, f64) {
+        let (x, y) = sys::signed_point(lp);
+        let mut p = POINT { x: x as i32, y: y as i32 };
+        unsafe {
+            let _ = ClientToScreen(self.hwnd(), &mut p);
+        }
+        self.inside((p.x, p.y))
+    }
+    fn inside(&self, (x, y): (i32, i32)) -> (f64, f64) {
+        let ((l, t), k) = (self.at.get(), self.scale.get());
         ((x as f64 - l) / k, (y as f64 - t) / k)
     }
 
@@ -716,6 +729,8 @@ impl Flyout {
         self.slide.set(if still { Slide::Still } else { Slide::Snap { off, speed, start: now() } });
         self.focus_on_page();
         self.set_hover(None);
+        // Das Ziel eines getragenen Symbols lag auf der alten Seite. Das neue steht erst fest, wenn die Seite steht.
+        self.aim_at(None);
         tip::hide();
         self.run_animation();
         if still {
@@ -1188,7 +1203,9 @@ impl Flyout {
         self.wheel.set((0., if turned { now() } else { last }));
     }
     fn mouse_moved(self: &Rc<Self>) {
-        let (x, y) = self.point();
+        self.moved_to(self.point());
+    }
+    fn moved_to(self: &Rc<Self>, (x, y): (f64, f64)) {
         if self.swiping() {
             return self.swipe(x, y);
         }
@@ -1390,7 +1407,7 @@ impl Window for Flyout {
             WM_LBUTTONDOWN | WM_LBUTTONDBLCLK => {
                 tip::hide();
                 self.watch_clicks();
-                let (x, y) = self.point();
+                let (x, y) = self.sent(lp);
                 self.down.set((x, y));
                 self.down_at.set(self.position());
                 self.pace.set(Pace { at: now(), x, speed: 0. });
@@ -1416,8 +1433,9 @@ impl Window for Flyout {
                 }
             }
             WM_LBUTTONUP => {
-                let (x, y) = self.point();
+                let (x, y) = self.sent(lp);
                 let part = self.hit(x, y);
+                let way = (x - self.down.get().0).hypot(y - self.down.get().1);
                 run::cancel(self.hold.replace(0));
                 if self.swiping() {
                     self.release();
@@ -1426,7 +1444,8 @@ impl Window for Flyout {
                 } else if let Some(i) = self.pressed.get() {
                     let id = self.tiles.borrow().get(i).map(|t| t.entry.id);
                     self.cancel_press();
-                    if let Some(id) = id.filter(|_| part == Part::Tile(i) && !self.sorting.get()) {
+                    // Auch ohne Bewegung dazwischen: Wer so weit weg loslässt, hat nicht geklickt.
+                    if let Some(id) = id.filter(|_| part == Part::Tile(i) && !self.sorting.get() && way < pages::SLOP) {
                         self.launch(id);
                     }
                 }
@@ -1434,8 +1453,7 @@ impl Window for Flyout {
                 unsafe {
                     let _ = ReleaseCapture();
                 }
-                let (dx, dy) = (x - self.down.get().0, y - self.down.get().1);
-                if glass && part == Part::Glass && dx.hypot(dy) < 6. {
+                if glass && part == Part::Glass && way < 6. {
                     if self.sorting.get() { self.stop_sorting() } else { self.close() }
                 }
             }
@@ -1448,7 +1466,7 @@ impl Window for Flyout {
             WM_MOUSEMOVE => {
                 run::cancel(self.auto.replace(0));
                 track_leave(h);
-                self.mouse_moved();
+                self.moved_to(self.sent(lp));
             }
             WM_MOUSELEAVE => {
                 tip::hide();
@@ -1462,7 +1480,7 @@ impl Window for Flyout {
                 self.wheeled(if message == WM_MOUSEWHEEL { -notches } else { notches });
             }
             WM_RBUTTONUP => {
-                let (x, y) = self.point();
+                let (x, y) = self.sent(lp);
                 self.show_menu(self.hit(x, y), None);
             }
             WM_CONTEXTMENU if lp.0 == -1 => {

@@ -680,6 +680,33 @@ fn sizes(r: &Report, a: &App) -> Res<()> {
     kit.press(back);
     run::wait(1100.);
     r.check("Zurücksetzen führt weich zur Standardgröße, danach verschwindet der Knopf", stored().miniature_size == 76. && kit.place(back).is_none(), stored().miniature_size);
+    // Wer währenddessen weitergeht, bekommt trotzdem den Standard und keinen Wert von unterwegs.
+    for tab in [false, true] {
+        slide(slider, 200.);
+        run::wait(300.);
+        kit.press(back);
+        run::wait(60.);
+        if tab { w.select_scope(Scope::Folder) } else { w.select(second) }
+        run::wait(700.);
+        r.check(if tab { "Zurücksetzen kommt auch an, wenn man gleich den Reiter wechselt" } else { "Zurücksetzen kommt auch an, wenn man gleich die Bubble wechselt" }, stored().miniature_size == 76., stored().miniature_size);
+        w.select_scope(Scope::Bubble);
+        w.select(first);
+        slide(slider, 76.);
+        run::wait(700.);
+    }
+    // Der Knopf verschwindet nach dem Drücken; die Tabulatortaste geht von seiner Stelle aus weiter.
+    slide(slider, 200.);
+    run::wait(500.);
+    kit.set_focus(Some(back));
+    key(h, VK_TAB);
+    let next = kit.focus();
+    kit.set_focus(Some(back));
+    kit.paint();
+    key(h, VK_SPACE);
+    run::wait(1100.);
+    let gone = kit.place(back).is_none();
+    key(h, VK_TAB);
+    r.check("Nach dem Zurücksetzen geht es mit der Tabulatortaste an derselben Stelle weiter", gone && next.is_some() && kit.focus() == next, format!("{next:?} {:?}", kit.focus()));
     let now = a.group(second).unwrap();
     r.check("Wieder kleiner steht die Bubble am Rand auf ihrem alten Platz", near(now.x, home.0, 1.) && near(now.y, home.1, 1.), format!("{:?} {home:?}", (now.x, now.y)));
     // Mit der Maus neben die Marke: Der Griff rastet auf dem Standard ein.
@@ -852,6 +879,14 @@ fn row(r: &Report, a: &App) -> Res<()> {
     run::wait(200.);
     r.check("Ein Klick daneben übernimmt den Namen und wählt die andere Bubble", name(1) == before && w.selected.get() == Some(old.groups[0].id), name(1));
 
+    // Während das Feld offen ist, kommt der Name von woanders, etwa aus dem Menü der Bubble.
+    w.begin_naming(old.groups[1].id);
+    kit.paint();
+    a.rename_to(old.groups[1].id, "Neuer Name");
+    click(("gruppe", 0));
+    run::wait(200.);
+    r.check("Ein unverändertes Feld überschreibt keinen neueren Namen", name(1) == "Neuer Name", name(1));
+
     // Ziehen mit vielen Bubbles
     for i in 0..10 {
         a.state.borrow_mut().groups.push(BubbleGroup { id: Guid::new(), name: format!("Bubble {}", i + 3), ..Default::default() });
@@ -890,6 +925,58 @@ fn row(r: &Report, a: &App) -> Res<()> {
     point(WM_LBUTTONUP, from.0 - 4000., from.1);
     run::wait(500.);
     r.check("Die Leiste endet an der ersten und letzten Bubble", start == 0. && stop > 0. && w.slid() == stop, format!("{start} {stop}"));
+    // Fallengelassen wird dort, wo die Bubble zu sehen ist, auch wenn die Leiste kürzer rollt als eben noch.
+    let hits = || {
+        kit.paint();
+        let (k, b) = (kit.scale(), sys::bounds(h));
+        let ids: Vec<Guid> = a.state.borrow().groups.iter().map(|g| g.id).collect();
+        let wide = b.width / k - 14. - 112.;
+        let seen: Vec<usize> = (0..ids.len()).filter(|i| at(("gruppe", *i)).center().0 > 14. && at(("gruppe", *i)).center().0 < wide - 14.).collect();
+        let wrong = seen.iter().filter(|i| {
+            let (x, y) = at(("gruppe", **i)).center();
+            let (x, y) = screen(x, y);
+            w.bubble_at(x as i32, y as i32) != Some(ids[**i])
+        });
+        (seen.len(), wrong.count())
+    };
+    let b = sys::bounds(h);
+    let widen = |by: f64| {
+        unsafe {
+            let _ = SetWindowPos(h, None, 0, 0, (b.width + by * kit.scale()) as i32, b.height as i32, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        run::wait(100.);
+    };
+    let before = hits();
+    widen(300.);
+    let wide = hits();
+    widen(0.);
+    w.select(a.state.borrow().groups[11].id);
+    run::wait(500.);
+    let all = a.state.borrow().groups.clone();
+    a.state.borrow_mut().groups.truncate(9);
+    w.refresh_groups();
+    let fewer = hits();
+    a.state.borrow_mut().groups = all;
+    w.refresh_groups();
+    run::wait(100.);
+    r.check("Ablegen trifft die gezeigte Bubble, auch in einem breiteren Fenster und mit weniger Bubbles", before.0 > 3 && wide.0 > 3 && fewer.0 > 3 && before.1 + wide.1 + fewer.1 == 0, format!("{before:?} {wide:?} {fewer:?}"));
+    // Eine angeschnittene Bubble am Rand: Die Leiste bleibt stehen, solange die Taste unten ist.
+    w.select(a.state.borrow().groups[0].id);
+    run::wait(700.);
+    let i = (0..12).find(|i| at(("gruppe", *i)).right() > b.width / kit.scale() - 14. - 112.).unwrap_or(0);
+    let (x, y) = (at(("gruppe", i)).x + 60., at(("gruppe", i)).bottom() - 8.);
+    let rest = w.slid();
+    point(WM_MOUSEMOVE, x, y);
+    point(WM_LBUTTONDOWN, x, y);
+    run::wait(400.);
+    let held = w.slid();
+    point(WM_LBUTTONUP, x, y);
+    run::wait(500.);
+    r.check("Ein Klick auf eine angeschnittene Bubble am Rand wählt genau sie", held == rest && w.selected.get() == Some(a.state.borrow().groups[i].id) && w.slid() > rest, format!("{i}: {rest} {held} {}", w.slid()));
+    // Mit der Tastatur rollt sie weiter von selbst.
+    kit.set_focus(Some(("gruppe", 11)));
+    run::wait(700.);
+    r.check("Die Tastatur holt eine Bubble außer Sicht herein", w.slid() > held + 200., w.slid());
     sys::pretend_cursor(Some((-30000, -30000)));
     kit.invalidate_all();
     run::wait(400.);

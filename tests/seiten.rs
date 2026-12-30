@@ -4,7 +4,7 @@
 use desktopbubbles::app::{App, app};
 use desktopbubbles::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Guid, targets};
 use desktopbubbles::ui::flyout::Flyout;
-use desktopbubbles::ui::{look, motion, settings};
+use desktopbubbles::ui::{look, menu, motion, settings};
 use desktopbubbles::win::gfx::{Pixels, Rect};
 use desktopbubbles::win::{backdrop, mouse, run, shell, sys};
 use std::cell::Cell;
@@ -48,7 +48,16 @@ fn send(f: &Flyout, message: u32, wp: usize) {
 fn at(f: &Flyout, message: u32, (x, y): (f64, f64)) {
     let ((l, t), k) = (f.at.get(), f.scale.get());
     sys::pretend_cursor(Some(((l + x * k).round() as i32, (t + y * k).round() as i32)));
-    send(f, message, 0);
+    late(f, message, (x, y));
+}
+/// Dieselbe Meldung, aber der Zeiger ist inzwischen woanders
+fn late(f: &Flyout, message: u32, (x, y): (f64, f64)) {
+    let ((l, t), k) = (f.at.get(), f.scale.get());
+    let (x, y) = menu::to_client(f.hwnd(), (l + x * k).round() as i32, (t + y * k).round() as i32);
+    let lp = ((y as i32 as u32 & 0xFFFF) << 16) | (x as i32 as u32 & 0xFFFF);
+    unsafe {
+        SendMessageW(f.hwnd(), message, Some(WPARAM(0)), Some(LPARAM(lp as i32 as isize)));
+    }
 }
 fn key(f: &Flyout, k: VIRTUAL_KEY) {
     send(f, WM_KEYDOWN, k.0 as usize);
@@ -230,6 +239,24 @@ fn seiten_wischen_und_schliessen() {
     assert_eq!(faults(|| at(&f, WM_LBUTTONUP, icon)), 0);
     still(&f);
     assert_eq!(f.page.get(), 1);
+    // Stockt das Programm während der ganzen Geste, steht der Zeiger beim Abarbeiten schon am Ende: trotzdem kein Klick.
+    let end = f.tile_rect(12).center();
+    at(&f, WM_MOUSEMOVE, end);
+    assert_eq!(faults(|| {
+        late(&f, WM_LBUTTONDOWN, (end.0 + 170., end.1));
+        late(&f, WM_MOUSEMOVE, end);
+        late(&f, WM_LBUTTONUP, end);
+    }), 0, "Ein verspätet abgearbeitetes Wischen startet etwas");
+    still(&f);
+    assert_eq!(f.page.get(), 2, "Verspätet abgearbeitet blättert es trotzdem");
+    f.turn(1, 0.);
+    still(&f);
+    // Fehlt die Bewegung dazwischen ganz, zählt der Weg beim Loslassen, auch über demselben Symbol.
+    assert_eq!(faults(|| {
+        late(&f, WM_LBUTTONDOWN, (icon.0 - 10., icon.1));
+        late(&f, WM_LBUTTONUP, (icon.0 + 10., icon.1));
+    }), 0, "Zwanzig Punkte Weg sind kein Klick");
+    assert!(!f.folding() && f.page.get() == 1);
     // Am Ende federt die Seite und kommt zurück.
     f.turn(0, 0.);
     still(&f);
@@ -328,6 +355,16 @@ fn seiten_wischen_und_schliessen() {
     want.swap(0, 13);
     assert_eq!(order(), want, "Getauscht wird über die Seitengrenze hinweg");
     assert_eq!(f.page.get(), 1);
+    // Das Mausrad blättert mit getragenem Symbol. Gleich losgelassen darf es nicht mit dem Symbol der alten Seite tauschen.
+    run::wait(500.);
+    at(&f, WM_LBUTTONDOWN, to);
+    at(&f, WM_MOUSEMOVE, from);
+    wheel(&f, -120);
+    assert_eq!(f.page.get(), 2);
+    at(&f, WM_LBUTTONUP, from);
+    assert_eq!(order(), want, "Beim Blättern abgelegt, tauscht das Symbol mit einem unsichtbaren");
+    still(&f);
+    assert_eq!(f.page.get(), 1, "Ohne Ziel kommt die Seite des Symbols zurück");
     // Ohne Ziel losgelassen: nichts ändert sich, und die Seite des Symbols kommt zurück.
     run::wait(500.);
     at(&f, WM_LBUTTONDOWN, to);

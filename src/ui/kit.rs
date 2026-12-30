@@ -79,6 +79,11 @@ struct Smooth {
     section: u8,
     changed: Rc<dyn Fn(f64)>,
 }
+impl Smooth {
+    fn end(&self) -> f64 {
+        ((self.target / self.step).round_ties_even() * self.step).clamp(self.min, self.max)
+    }
+}
 /// Das Fenster, dem die Bedienelemente gehören
 pub trait Owner {
     /// Alle Abschnitte als Bits
@@ -113,6 +118,8 @@ pub struct Kit {
     hover: Cell<Option<Id>>,
     pressed: Cell<Option<Id>>,
     focus: Cell<Option<Id>>,
+    /// Platz des gewählten Elements für die Tabulatortaste, falls es sich beim Drücken selbst abschaltet
+    seat: Cell<Option<(Id, usize)>>,
     tweens: RefCell<HashMap<(Id, &'static str), Tween>>,
     scrolls: RefCell<HashMap<Id, Scroll>>,
     smooth: RefCell<HashMap<Id, Smooth>>,
@@ -250,6 +257,9 @@ impl Kit {
             hits.extend(fresh);
             // Feste Reihenfolge für die Tabulatortaste, gleich welcher Abschnitt zuletzt neu gezeichnet wurde
             hits.sort_by_key(|h| (h.section, h.rank));
+            if let Some(i) = hits.iter().filter(|h| h.focus).position(|h| Some(h.id) == self.focus.get()) {
+                self.seat.set(self.focus.get().map(|id| (id, i)));
+            }
         }
         self.painting.set(false);
         self.track();
@@ -356,7 +366,7 @@ impl Kit {
             let Some(mut s) = self.smooth.borrow().get(&id).cloned() else { continue };
             let next = s.value + (s.target - s.value) * (1. - (-dt / 0.075).exp());
             let end = !s.dragging && (s.target - next).abs() < (s.max - s.min) * 0.0002;
-            s.value = if end { ((s.target / s.step).round_ties_even() * s.step).clamp(s.min, s.max) } else { next };
+            s.value = if end { s.end() } else { next };
             self.dirty.set(self.dirty.get() | s.section);
             if end {
                 self.smooth.borrow_mut().remove(&id);
@@ -374,6 +384,13 @@ impl Kit {
     }
     pub fn drop_sliders(&self) {
         self.smooth.borrow_mut().clear();
+    }
+    /// Setzt gleitende Regler sofort auf ihren Zielwert, statt sie unterwegs stehen zu lassen.
+    pub fn finish_sliders(&self) {
+        let all = std::mem::take(&mut *self.smooth.borrow_mut());
+        for s in all.into_values() {
+            (s.changed)(s.end());
+        }
     }
     pub fn holding(&self, id: Id) -> bool {
         self.smooth.borrow().get(&id).is_some_and(|s| s.dragging)
@@ -436,11 +453,15 @@ impl Kit {
         }
         let n = stops.len();
         let at = stops.iter().position(|s| Some(s.0) == self.focus.get());
-        let next = match (at, back) {
-            (None, false) => 0,
-            (None, true) => n - 1,
-            (Some(i), false) => (i + 1) % n,
-            (Some(i), true) => (i + n - 1) % n,
+        let seat = self.seat.get().filter(|s| Some(s.0) == self.focus.get()).map(|s| s.1);
+        let next = match (at, seat, back) {
+            (Some(i), _, false) => (i + 1) % n,
+            (Some(i), _, true) => (i + n - 1) % n,
+            // Das gewählte Element ist weg: Auf seinem Platz steht jetzt das folgende.
+            (None, Some(i), false) => i % n,
+            (None, Some(i), true) => (i.min(n) + n - 1) % n,
+            (None, None, false) => 0,
+            (None, None, true) => n - 1,
         };
         self.set_focus(Some(stops[next].0));
         self.reveal(stops[next].0);
