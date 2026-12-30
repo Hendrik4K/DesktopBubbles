@@ -100,6 +100,10 @@ pub struct Bubble {
     scale: Cell<f64>,
     at: Cell<(f64, f64)>,
     pub icons: RefCell<Icons>,
+    /// Vorlage, aus der die Symbole gezeichnet werden
+    edge: Cell<i32>,
+    /// Platz, von dem nur eine größere Bubble am Bildschirmrand sie verdrängt hat
+    home: Cell<Option<(f64, f64)>>,
     lens: RefCell<Option<Pixels>>,
     pub expanded: Cell<bool>,
     label: Cell<Tween>,
@@ -130,6 +134,8 @@ impl Bubble {
             scale: Cell::new(1.),
             at: Cell::default(),
             icons: RefCell::default(),
+            edge: Cell::new(0),
+            home: Cell::default(),
             lens: RefCell::default(),
             expanded: Cell::new(false),
             label: Cell::new(Tween::still(1.)),
@@ -175,11 +181,22 @@ impl Bubble {
         backdrop::track(h);
     }
     fn size(&self) -> f64 {
-        app().state.borrow().settings.miniature_size
+        let a = app();
+        let state = a.state.borrow();
+        state.settings.size_of(state.group(self.group))
+    }
+    pub fn scale(&self) -> f64 {
+        self.scale.get()
     }
     /// Setzt die Miniatur auf ihren gespeicherten Platz, begrenzt auf den Arbeitsbereich.
     pub fn restore_position(self: &Rc<Self>) {
-        let Some(g) = app().group(self.group) else { return };
+        self.home.set(None);
+        self.settle();
+    }
+    fn settle(self: &Rc<Self>) {
+        let Some(mut g) = app().group(self.group) else { return };
+        let home = self.home.take().unwrap_or((g.x, g.y));
+        (g.x, g.y) = home;
         let monitor = sys::monitor_at(g.x, g.y);
         let scale = sys::monitor_scale(&monitor);
         self.scale.set(scale);
@@ -188,6 +205,7 @@ impl Bubble {
         let (px, py) = (x.round_ties_even(), y.round_ties_even());
         self.at.set((px, py));
         if (g.x - x).abs() > 0.5 || (g.y - y).abs() > 0.5 {
+            self.home.set(Some(home));
             app().request_save();
         }
         let name = sys::monitor_at(x, y).name;
@@ -195,8 +213,17 @@ impl Bubble {
             (g.x, g.y) = (x, y);
             g.monitor = Some(name);
         }
+        if self.edge.get() != self.wanted_edge() {
+            self.load_icons();
+        }
         self.paint();
         self.schedule(400.);
+    }
+    fn icon_width(&self) -> f64 {
+        self.grid().cell(self.tile_bounds(), 0).width
+    }
+    fn wanted_edge(&self) -> i32 {
+        shell::icon_edge(self.icon_width())
     }
     fn save_position(self: &Rc<Self>) {
         let (x, y) = self.at.get();
@@ -215,7 +242,7 @@ impl Bubble {
         let Some(g) = app().group(self.group) else { return };
         let s = app().state.borrow().settings.clone();
         let scale = self.scale.get();
-        let size = s.miniature_size;
+        let size = s.size_of(Some(&g));
         let surface = Surface::new(((size + 28.) * scale).round() as i32, ((size + 40.) * scale).round() as i32);
         surface.draw(scale, true, |c| {
             if !self.expanded.get() {
@@ -231,11 +258,11 @@ impl Bubble {
     fn draw_tile(&self, c: &Canvas, r: Rect, s: &BubbleSettings, g: &BubbleGroup) {
         let lens = self.lens.borrow();
         let lens = lens.as_ref().filter(|_| s.liquid_glass);
-        draw_glass(c, r, s.bubble_corner_radius, &look::bubble_glass(s, Some(g)), &look::bubble_rim(s), lens.map(|l| (l, s.opacity)));
-        draw_grid(c, r, self.grid_dip(s), &self.icons.borrow(), g.items.is_empty());
+        draw_glass(c, r, geometry::bubble_radius(s, Some(g)), &look::bubble_glass(s, Some(g)), &look::bubble_rim(s), lens.map(|l| (l, s.opacity)));
+        draw_grid(c, r, self.grid_dip(s, r.width), &self.icons.borrow(), g.items.is_empty());
     }
-    fn grid_dip(&self, s: &BubbleSettings) -> Grid {
-        Grid { pad: s.miniature_size * 10. / 76., border: if self.has_lens() && s.liquid_glass { 0. } else { 1. }, inset: 1. }
+    fn grid_dip(&self, s: &BubbleSettings, size: f64) -> Grid {
+        Grid { pad: size * 10. / 76., border: if self.has_lens() && s.liquid_glass { 0. } else { 1. }, inset: 1. }
     }
     pub fn has_lens(&self) -> bool {
         self.lens.borrow().is_some()
@@ -245,7 +272,7 @@ impl Bubble {
     }
     /// Raster in Bildpunkten, passend zu `tile_bounds`
     pub fn grid(&self) -> Grid {
-        let g = self.grid_dip(&app().state.borrow().settings);
+        let g = self.grid_dip(&app().state.borrow().settings, self.size());
         let k = self.scale.get();
         Grid { pad: g.pad * k, border: g.border * k, inset: g.inset * k }
     }
@@ -260,10 +287,12 @@ impl Bubble {
     pub fn load_icons(self: &Rc<Self>) {
         let Some(g) = app().group(self.group) else { return };
         let mut icons: Icons = vec![];
+        let width = self.icon_width();
+        self.edge.set(self.wanted_edge());
         for (i, e) in g.items.iter().take(9).enumerate() {
             let me = Rc::downgrade(self);
             let id = e.id;
-            icons.push(shell::icon(&app().resolve(&e.target), move |icon| {
+            icons.push(shell::icon(&app().resolve(&e.target), width, move |icon| {
                 let Some(me) = me.upgrade() else { return };
                 let same = app().group(me.group).is_some_and(|g| g.items.get(i).is_some_and(|e| e.id == id));
                 if same && let Some(slot) = me.icons.borrow_mut().get_mut(i) {
@@ -293,7 +322,8 @@ impl Bubble {
         if !app().state.borrow().settings.liquid_glass {
             self.lens.borrow_mut().take();
         }
-        self.restore_position();
+        // Beim Ausprobieren der Größe rückt die Bubble am Rand nur so lange zur Seite, wie sie den Platz braucht.
+        self.settle();
     }
     fn animate(self: &Rc<Self>) {
         if self.moving.get() != 0 {
@@ -474,7 +504,8 @@ impl Bubble {
             if !state.settings.liquid_glass {
                 return;
             }
-            look::liquid(&state.settings, Part::Bubble, state.group(self.group), state.settings.bubble_corner_radius * self.scale.get(), self.scale.get())
+            let group = state.group(self.group);
+            look::liquid(&state.settings, Part::Bubble, group, geometry::bubble_radius(&state.settings, group) * self.scale.get(), self.scale.get())
         };
         let b = glass::prepare(&sample.pixels, options.scale, sample.x as f64, sample.y as f64);
         let (x, y) = (bounds.x.round_ties_even() - b.x, bounds.y.round_ties_even() - b.y);

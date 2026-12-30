@@ -11,7 +11,8 @@ use crate::app::{VERSION, app};
 use crate::core::loc::{english, t};
 use crate::core::spring::ease;
 use crate::core::theme::mode_color;
-use crate::core::{BubbleSettings, Guid, Part, PixelRect, Res, geometry, model, pages};
+use crate::core::model::{SIZES, USUAL_SIZE, USUAL_TILE};
+use crate::core::{BubbleGroup, BubbleSettings, Guid, Part, PixelRect, Res, geometry, model, pages};
 use crate::diagnostics;
 use crate::infra::{log, startup};
 use crate::win::access::{Role, Source};
@@ -77,6 +78,9 @@ pub const THEME: &str = "farbmodus";
 pub const LANGUAGE: Id = ("sprache", 0);
 /// Schritte für „Zusätzliche Seiten im Ordner“
 pub const EXTRA: &str = "seiten";
+/// Schalter für die eigene Größe der ausgewählten Bubble
+pub const OWN_SIZE: Id = ("haken", 7);
+pub const SHOW_NAME: Id = ("haken", 8);
 pub const NEW_BUTTON: Id = ("neu", 0);
 /// Eingabefeld für den Namen einer Bubble in der Leiste
 pub const NAME: Id = ("name", 0);
@@ -96,6 +100,7 @@ const TALL: f64 = 62.;
 const FLAT: f64 = 52.;
 const TEXT: Font = Font::ui(13.);
 const NOTE: Font = Font::ui(12.);
+const BADGE: Font = Font::bold(9.5);
 const USUAL: (f64, f64) = (800., 830.);
 pub const LEAST: (f64, f64) = (720., 560.);
 
@@ -156,6 +161,10 @@ fn restyle(work: impl FnOnce(&mut BubbleSettings)) {
 }
 fn animate() -> bool {
     look::animations(&app().state.borrow().settings)
+}
+/// Kürzt einen langen Namen für eine Zeile Text.
+fn shorten(name: &str) -> String {
+    if name.chars().count() > 18 { format!("{} …", name.chars().take(16).collect::<String>().trim_end()) } else { name.into() }
 }
 fn report(r: Res<()>) {
     if let Err(e) = r {
@@ -388,12 +397,14 @@ impl Settings {
     fn load_icons(self: &Rc<Self>, id: Guid) {
         let a = app();
         let targets: Vec<String> = a.state.borrow().group(id).map(|g| g.items.iter().map(|e| e.target.clone()).collect()).unwrap_or_default();
+        // Am größten erscheinen die Symbole im Ordner auf der Bühne.
+        let width = 80. * self.kit.scale();
         let list: Icons = targets
             .iter()
             .enumerate()
             .map(|(i, target)| {
                 let (me, target) = (Rc::downgrade(self), target.clone());
-                shell::icon(&a.resolve(&target), move |icon| {
+                shell::icon(&a.resolve(&target), width, move |icon| {
                     let Some(me) = me.upgrade().filter(|m| !m.closed.get()) else { return };
                     let same = app().state.borrow().group(id).is_some_and(|g| g.items.get(i).is_some_and(|e| e.target == target));
                     if same && let Some(slot) = me.icons.borrow_mut().get_mut(&id).and_then(|l| l.get_mut(i)) {
@@ -477,6 +488,7 @@ impl Settings {
         if self.selected.get() != Some(g) {
             self.cancel_colors();
             self.selected.set(Some(g));
+            self.kit.drop_sliders();
             self.appear(ICONS);
         }
         // Wer eine Bubble wählt, will sie sehen.
@@ -502,6 +514,10 @@ impl Settings {
             for slot in ["x", "breite", "sheen"] {
                 self.kit.forget((GLASS, i), slot);
             }
+        }
+        // Ebenso der Knopf zum Zurücksetzen: Er steht sofort richtig da, ohne nachzublenden.
+        for i in 0..3 {
+            self.kit.forget(("standard", i), "da");
         }
         self.aim(&self.open, scope.staged() as i32 as f64);
         self.refresh_page();
@@ -739,7 +755,9 @@ impl Settings {
         if height < 1. {
             return;
         }
-        let s = stored();
+        // Die Bühne zeigt die ausgewählte Bubble, auch in ihrer eigenen Größe.
+        let mut s = stored();
+        s.miniature_size = s.size_of(self.selected.get().and_then(|id| app().group(id)).as_ref());
         let icons = self.icons.borrow();
         let none = vec![];
         let list = self.selected.get().and_then(|g| icons.get(&g)).unwrap_or(&none);
@@ -846,16 +864,18 @@ impl Settings {
         u.text(text, TEXT, r.x + 16., y, l.ink);
         u.text(note, NOTE, r.x + 16., y + a, l.muted);
     }
-    /// Regler: oben Name und Wert, darunter die Schiene. Das ganze Feld ist Griff.
+    /// Regler: oben Name und Wert, darunter die Schiene. Das ganze Feld ist Griff. `usual` ist der markierte
+    /// Wert mit dem Hinweis des Knopfs, der dorthin zurückführt.
     #[allow(clippy::too_many_arguments)]
-    fn slider(&self, u: &Ui, id: Id, r: Rect, title: &str, range: (f64, f64), value: f64, unit: &str, enabled: bool, hint: &str, set: impl Fn(f64) + 'static) {
+    fn slider(&self, u: &Ui, id: Id, r: Rect, title: &str, range: (f64, f64), value: f64, usual: Option<(f64, String)>, unit: &str, enabled: bool, hint: &str, set: impl Fn(f64) + 'static) {
         let l = look();
         let track = Rect::new(r.x + 16., r.bottom() - 31., r.width - 32., 24.);
         let head = Rect::new(r.x + 16., r.y + 9., r.width - 32., 20.);
+        let set: Rc<dyn Fn(f64)> = Rc::new(set);
         u.c.layer(r, None, if enabled { 1. } else { 0.4 }, None, || {
             u.label(title, TEXT, head, Align::Left, l.ink);
             let shown = if enabled {
-                u.slider(id, r, track, false, (range.0, range.1, 1., 10.), value, (&l.line.into(), l.accent), hint, Rc::new(set))
+                u.slider(id, r, track, false, (range.0, range.1, 1., 10.), value, usual.as_ref().map(|m| m.0), (&l.line.into(), l.accent), hint, set.clone())
             } else {
                 // Sichtbar, damit die Zeilen stehen bleiben, aber ohne Griff
                 let x = track.x + ((value - range.0) / (range.1 - range.0).max(1.)).clamp(0., 1.) * (track.width - 18.);
@@ -866,6 +886,28 @@ impl Settings {
             };
             u.named(id, &format!("{title} · {}", self.scope.get().label()));
             u.label(&format!("{:.0} {unit}", shown.round()), TEXT, head, Align::Right, l.muted);
+            let Some((mark, hint)) = usual else { return };
+            let away = (shown - mark).abs() >= 0.5;
+            let back: Id = ("standard", id.1);
+            let seen = u.toward(back, "da", if away { 1. } else { 0. }, 150., 200., ease::linear);
+            if seen <= 0. {
+                return;
+            }
+            // Der Knopf steht fest, auch wenn die Zahl daneben eine Stelle verliert.
+            let wide = u.measure(&format!("{:.0} {unit}", range.1), TEXT).width;
+            let at = Rect::new(head.right() - wide - 34., head.y - 3., 26., 26.);
+            u.c.layer(at, None, seen, None, || {
+                u.sheen(back, at, 8., 0.7);
+                u.shape('\u{E7A7}', 13., at.center(), u.swell(back, u.over(back), 1.1), 0., l.ink, 0.);
+            });
+            if away {
+                let k = Rc::downgrade(&self.kit);
+                u.click(back, at, &hint, move || {
+                    if let Some(k) = k.upgrade() {
+                        k.slide(id, (value, mark), range, PAGE, set.clone());
+                    }
+                });
+            }
         });
     }
     /// Farbe als Kreis mit Farbwert; das ganze Feld öffnet die Farbwahl.
@@ -1041,10 +1083,7 @@ impl Settings {
         let n = 1 + folder as usize;
         let style = s.style(part);
         let frosted = folder && s.frosted();
-        let mut heights = vec![FLAT, TALL, TALL];
-        if folder {
-            heights.push(FLAT);
-        }
+        let heights = [FLAT, TALL, TALL, FLAT];
         let rows = self.pairs(u, top, area, &heights);
         let reach = match (s.link_folder, folder) {
             (true, _) => t("Gilt für alle Bubbles und ihre Ordner, solange beide verbunden sind.", "Applies to all bubbles and their folders while the two are linked."),
@@ -1085,29 +1124,94 @@ impl Settings {
         });
 
         let hint = if frosted { t("Milchglas hat eine feste Dichte.", "Frosted glass has a fixed density.") } else { with(t("100 % blendet Fläche und Rahmen aus, die Symbole bleiben sichtbar.", "100 % hides surface and outline, the icons stay visible.")) };
-        self.slider(u, ("transparenz", n), rows[1].0, &t("Transparenz", "Transparency"), (5., 100.), (1. - s.opacity_of(part)) * 100., "%", !frosted, &hint, move |v| restyle(|s| s.set_transparency(part, v)));
+        self.slider(u, ("transparenz", n), rows[1].0, &t("Transparenz", "Transparency"), (5., 100.), (1. - s.opacity_of(part)) * 100., None, "%", !frosted, &hint, move |v| restyle(|s| s.set_transparency(part, v)));
+
+        let hint = with(t("Rundung als Anteil der kürzeren Kante.", "Rounding as a share of the shorter edge."));
+        self.slider(u, ("rundung", n), rows[1].1, &t("Eckenrundung", "Corner rounding"), (0., 50.), style.roundness, None, "%", true, &hint, move |v| restyle(|s| s.restyle(part, |x| x.roundness = v)));
+
+        let hint = if style.liquid { with(t("Wie tief die Glaskante ist und wie stark sie den Hintergrund bricht.", "How deep the glass edge is and how strongly it refracts the background.")) } else { t("Wirkt nur mit dem Glas „Liquid“.", "Only works with the “Liquid” glass.") };
+        self.slider(u, ("staerke", n), rows[2].0, &t("Liquid-Stärke", "Liquid strength"), (0., 100.), style.strength * 100., None, "%", style.liquid, &hint, move |v| restyle(|s| s.restyle(part, |x| x.strength = v / 100.)));
 
         let columns = s.columns as f64;
         let px = move |size: f64| if folder { columns * size + 48. } else { size };
-        let (low, high) = s.size_range(part);
-        let hint = with(if folder {
-            t("Breite bei 100 % Windows-Skalierung; die Symbole wachsen mit.", "Width at 100 % Windows scaling; the icons grow with it.")
+        // Eine Bubble mit eigener Größe hängt nicht an der Kette und hat deshalb den ganzen Bereich.
+        let one = self.selected.get().and_then(|id| app().group(id));
+        let own = one.as_ref().filter(|_| !folder).and_then(|g| Some((g.id, g.size?)));
+        let name = one.as_ref().map(|g| shorten(&g.name)).unwrap_or_default();
+        let (low, high) = if own.is_some() { SIZES } else { s.size_range(part) };
+        let mut hint = if folder {
+            with(t("Breite bei 100 % Windows-Skalierung; die Symbole wachsen mit.", "Width at 100 % Windows scaling; the icons grow with it."))
         } else {
-            t("Kantenlänge bei 100 % Windows-Skalierung; die Beschriftung bleibt lesbar.", "Edge length at 100 % Windows scaling; the label stays readable.")
-        });
-        self.slider(u, ("groesse", n), rows[1].1, &t("Größe", "Size"), (px(low), px(high)), px(if folder { s.tile_size } else { s.miniature_size }), "px", true, &hint, move |v| {
-            restyle(|s| s.set_size(part, if folder { (v - 48.) / columns } else { v }));
+            let text = t("Kantenlänge bei 100 % Windows-Skalierung; die Beschriftung bleibt lesbar.", "Edge length at 100 % Windows scaling; the label stays readable.");
+            if own.is_some() { format!("{text} {}", tr!("Gilt nur für „{}“.", "Applies to “{}” only.", name)) } else { with(text) }
+        };
+        if s.link_folder && own.is_none() {
+            hint += &t(" Beide wachsen im gleichen Verhältnis; der Regler endet, wo einer von ihnen seine Grenze erreicht.", " Both grow in the same ratio; the slider ends where one of them reaches its limit.");
+        }
+        let usual = match (folder, own) {
+            (true, _) => (px(USUAL_TILE), tr!("Zurück zur Standardgröße · {} px", "Back to the default size · {} px", px(USUAL_TILE))),
+            (_, None) => (USUAL_SIZE, tr!("Zurück zur Standardgröße · {} px", "Back to the default size · {} px", USUAL_SIZE)),
+            _ => (s.miniature_size.round(), tr!("Zurück zur allgemeinen Größe · {} px", "Back to the general size · {} px", s.miniature_size.round())),
+        };
+        // Verbunden kann der Standard außerhalb des Bereichs liegen.
+        let usual = Some(usual).filter(|m| (px(low)..=px(high)).contains(&m.0));
+        let title = if own.is_some() { t("Größe dieser Bubble", "Size of this bubble") } else { t("Größe", "Size") };
+        let now = if folder { s.tile_size } else { own.map_or(s.miniature_size, |o| o.1) };
+        self.slider(u, ("groesse", n), rows[2].1, &title, (px(low), px(high)), px(now), usual, "px", true, &hint, move |v| match own {
+            Some((id, _)) => {
+                if let Some(g) = app().state.borrow_mut().group_mut(id) {
+                    g.set_size(v);
+                }
+                app().apply_appearance();
+            }
+            None => restyle(|s| s.set_size(part, if folder { (v - 48.) / columns } else { v })),
         });
 
-        let hint = if style.liquid { with(t("Wie tief die Glaskante ist und wie stark sie den Hintergrund bricht.", "How deep the glass edge is and how strongly it refracts the background.")) } else { t("Wirkt nur mit dem Glas „Liquid“.", "Only works with the “Liquid” glass.") };
-        self.slider(u, ("staerke", n), rows[2].0, &t("Liquid-Stärke", "Liquid strength"), (0., 100.), style.strength * 100., "%", style.liquid, &hint, move |v| restyle(|s| s.restyle(part, |x| x.strength = v / 100.)));
-        let hint = with(t("Rundung als Anteil der kürzeren Kante.", "Rounding as a share of the shorter edge."));
-        self.slider(u, ("rundung", n), rows[2].1, &t("Eckenrundung", "Corner rounding"), (0., 50.), style.roundness, "%", true, &hint, move |v| restyle(|s| s.restyle(part, |x| x.roundness = v)));
 
         if folder {
             self.folder_extras(u, rows[3], s);
+        } else {
+            self.bubble_extras(u, rows[3], s, one.as_ref());
         }
         heights.iter().sum()
+    }
+    /// Was nur für die unten ausgewählte Bubble gilt; die eigene Größe steht direkt unter dem Regler, den sie umstellt.
+    fn bubble_extras(self: &Rc<Self>, u: &Ui, (a, b): (Rect, Rect), s: &BubbleSettings, one: Option<&BubbleGroup>) {
+        let inner = |r: Rect| Rect::new(r.x, r.y, r.width - 16., r.height);
+        let id = one.map(|g| g.id);
+        let name = one.map(|g| shorten(&g.name)).unwrap_or_default();
+        let only = if one.is_some() { tr!("Nur für „{}“", "Only for “{}”", name) } else { t("Noch keine Bubble vorhanden", "No bubble yet") };
+        let label = t("Name anzeigen", "Show name");
+        self.caption_with(u, a, &label, &only);
+        let hint = t("Zeigt den Namen unter der ausgewählten Bubble auf dem Desktop.", "Shows the name below the selected bubble on the desktop.");
+        u.switch(SHOW_NAME, inner(a), &label, one.is_some_and(|g| g.show_name), one.is_some(), &hint, move |_| {
+            if let Some(id) = id {
+                app().toggle_name(id);
+                redraw();
+            }
+        });
+
+        let label = t("Eigene Größe", "Own size");
+        let general = s.miniature_size.round();
+        let own = one.is_some_and(|g| g.size.is_some());
+        let note = if own { tr!("{} · alle anderen {} px", "{} · all others {} px", only, general) } else { only };
+        self.caption_with(u, b, &label, &note);
+        let hint = tr!("Eingeschaltet stellt der Regler darüber nur die ausgewählte Bubble ein. Ausgeschaltet hat sie wieder die allgemeine Größe von {} px.", "When on, the slider above sets only the selected bubble. When off, it has the general size of {} px again.", general);
+        let me = Rc::downgrade(self);
+        u.switch(OWN_SIZE, inner(b), &label, own, one.is_some(), &hint, move |on| {
+            if let Some(me) = me.upgrade() {
+                me.kit.drop_sliders();
+            }
+            {
+                let a = app();
+                let mut state = a.state.borrow_mut();
+                let general = state.settings.miniature_size;
+                if let Some(g) = id.and_then(|id| state.group_mut(id)) {
+                    g.size = on.then_some(general);
+                }
+            }
+            app().apply_appearance();
+        });
     }
     fn folder_extras(&self, u: &Ui, (a, b): (Rect, Rect), s: &BubbleSettings) {
         // Seiten: gilt für neue Einträge, vorhandene bleiben immer
@@ -1153,7 +1257,7 @@ impl Settings {
         });
         self.swatch(u, COLOR, rows[0].1, &t("Akzentfarbe", "Accent color"), Tint::Accent, &t("Farbe von Reglern, Schaltern und Auswahl", "Color of sliders, switches and selection"));
         let hint = t("Wie durchsichtig dieses Fenster ist", "How transparent this window is");
-        self.slider(u, ("transparenz", 0), rows[1].0, &t("Transparenz", "Transparency"), (5., 80.), (1. - s.app_opacity) * 100., "%", true, &hint, |v| restyle(|s| s.app_opacity = 1. - v / 100.));
+        self.slider(u, ("transparenz", 0), rows[1].0, &t("Transparenz", "Transparency"), (5., 80.), (1. - s.app_opacity) * 100., None, "%", true, &hint, |v| restyle(|s| s.app_opacity = 1. - v / 100.));
         let hint = if l.dark { t("Dunkle Flächen und Bedienelemente", "Dark surfaces and controls") } else { t("Helle Flächen und Bedienelemente", "Light surfaces and controls") };
         self.swatch(u, MODE_COLOR, rows[1].1, &t("Modusfarbe", "Mode color"), Tint::Mode, &hint);
 
@@ -1345,6 +1449,14 @@ impl Settings {
                         u.c.border(tile, geometry::radius(state.settings.corner_roundness, 46., 46.), 1., &look::bubble_glass(&state.settings, Some(g)), &look::rim());
                         let list = icons.get(&g.id).unwrap_or(&none);
                         draw_grid(u.c, tile, Grid { pad: 5., border: 0., inset: 1. }, list, list.is_empty());
+                        if let Some(size) = g.size {
+                            // Kleines Schild an der Ecke: Diese Bubble hat ihre eigene Größe.
+                            let text = format!("{size:.0}");
+                            let wide = u.measure(&text, BADGE).width + 9.;
+                            let plate = Rect::new(tile.right() + 8. - wide, tile.y - 4., wide, 15.);
+                            u.c.border(plate, 7.5, 1., &l.accent.into(), &l.surface.fade(0.8).into());
+                            u.label(&text, BADGE, plate, Align::Center, stage::on(l.accent));
+                        }
                         let shown = u.toward(pen, "da", if over && field.is_none() { 1. } else { 0. }, 130., 180., ease::linear);
                         if field.is_none() {
                             let room = r.width - 38.;
@@ -1360,7 +1472,7 @@ impl Settings {
                             }
                         }
                     }
-                    self.bubble_hit(u, i, r, g.id, &g.name);
+                    self.bubble_hit(u, i, r, g);
                     if let Some(field) = field {
                         let style = FieldLook { font: NOTE, pad: (3., 2.), fill: l.control, line: orange, ink: l.ink, glow: (orange, orange), radius: 5. };
                         let height = Field::height(u, &style);
@@ -1417,10 +1529,11 @@ impl Settings {
             u.named(NEW_BUTTON, &word);
         });
     }
-    fn bubble_hit(self: &Rc<Self>, u: &Ui, i: usize, r: Rect, id: Guid, name: &str) {
-        let me: Id = ("gruppe", i);
+    fn bubble_hit(self: &Rc<Self>, u: &Ui, i: usize, r: Rect, g: &BubbleGroup) {
+        let (me, id, name): (Id, _, _) = (("gruppe", i), g.id, &g.name);
+        let size = g.size.map(|s| tr!(" · eigene Größe {} px", " · own size {} px", s.round())).unwrap_or_default();
         let weak = Rc::downgrade(self);
-        u.hit(me, r, &tr!("{} · Rechtsklick für Aktionen", "{} · right-click for actions", name), IDC_HAND, true, move |e| {
+        u.hit(me, r, &tr!("{}{} · Rechtsklick für Aktionen", "{}{} · right-click for actions", name, size), IDC_HAND, true, move |e| {
             match (e, weak.upgrade()) {
                 (e, Some(s)) if s.pull(e) => {}
                 (Event::Click, Some(s)) => s.select(id),

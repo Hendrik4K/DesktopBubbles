@@ -3,6 +3,7 @@
 use crate::app::{App, app};
 use crate::core::loc::english;
 use crate::core::text::{combine, ends_ic};
+use crate::core::model::SIZES;
 use crate::core::theme::mode_color;
 use crate::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Fault, Guid, Part, PixelRect, Res, geometry, pages, targets};
 use crate::infra::json::Writer;
@@ -199,6 +200,7 @@ pub fn run(appearance_only: bool) -> Res<()> {
     general(&r, &a)?;
     chain(&r, &a)?;
     row(&r, &a)?;
+    sizes(&r, &a)?;
     modes(&r, &a)?;
     linking(&r, &a)?;
     glass_choice(&r, &a)?;
@@ -237,6 +239,7 @@ pub fn management() -> Res<Vec<String>> {
     general(&r, &a)?;
     chain(&r, &a)?;
     row(&r, &a)?;
+    sizes(&r, &a)?;
     modes(&r, &a)?;
     linking(&r, &a)?;
     glass_choice(&r, &a)?;
@@ -563,7 +566,7 @@ fn general(r: &Report, a: &App) -> Res<()> {
     let w = window();
     let kit = w.kit().clone();
     r.check("Verwaltung verwendet feste dezente Ecken statt eigenem Rundungsregler", stored().app_corner_radius == 8., stored().app_corner_radius);
-    let boxes = || (0..8).filter(|i| kit.place(("haken", *i)).is_some()).collect::<Vec<_>>();
+    let boxes = || (0..9).filter(|i| kit.place(("haken", *i)).is_some()).collect::<Vec<_>>();
     kit.press(("reiter", 3));
     run::wait(900.);
     r.check("Start & Desktop zeigt seine Schalter und klappt die Bühne ein", w.scope.get() == Scope::Start && boxes() == [0, 1, 2, 3] && w.stage_heights().1 == 0. && kit.place(("buehne", 0)).is_none(), format!("{:?}", boxes()));
@@ -611,7 +614,7 @@ fn general(r: &Report, a: &App) -> Res<()> {
     r.check("Automatisches Schließen wieder aus", !stored().auto_close_folders && stored().auto_close_seconds == 5, "");
     kit.press(("reiter", 0));
     run::wait(500.);
-    r.check("Die Reiter führen zurück zur Bubble", w.scope.get() == Scope::Bubble && boxes().is_empty(), "");
+    r.check("Die Reiter führen zurück zur Bubble", w.scope.get() == Scope::Bubble && boxes() == [7, 8], "");
     let _ = a;
     Ok(())
 }
@@ -649,6 +652,112 @@ fn chain(r: &Report, a: &App) -> Res<()> {
     a.apply_appearance();
     w.select_scope(Scope::Bubble);
     run::wait(400.);
+    Ok(())
+}
+/// Größe der Bubbles: Bereich, Standardmarke, Zurücksetzen und eigene Größen
+fn sizes(r: &Report, a: &App) -> Res<()> {
+    let w = window();
+    let (h, kit) = (w.hwnd(), w.kit().clone());
+    let old = a.state.borrow().clone();
+    let (first, second) = first();
+    let slider: Id = ("groesse", 1);
+    let back: Id = ("standard", 1);
+    // Kantenlänge der echten Bubble in DIP
+    let edge = |i: usize| bubble(i).tile_bounds().width / bubble(i).scale();
+    w.select_scope(Scope::Bubble);
+    w.select(first);
+    run::wait(400.);
+    let home = (a.group(second).unwrap().x, a.group(second).unwrap().y);
+    r.check("Zurücksetzen erscheint erst, wenn die Größe abweicht", kit.place(back).is_none(), "");
+    let small = at(("buehne", 0)).width;
+    slide(slider, 500.);
+    run::wait(250.);
+    r.check("Bubbles werden so hoch wie zwei Desktop-Symbole übereinander", stored().miniature_size == 204. && near(edge(0), 204., 0.01) && near(edge(1), 204., 0.01) && at(("buehne", 0)).width > small * 1.8, format!("{} {}", edge(0), edge(1)));
+    let moved = bubble(1).window_bounds();
+    let work = sys::monitor_at(moved.x, moved.y).work;
+    r.check("Große Bubbles bleiben ganz auf dem Bildschirm", moved.right() <= work.right() + 0.5 && moved.bottom() <= work.bottom() + 0.5, show(moved));
+    shot("size-largest.png")?;
+    kit.press(back);
+    run::wait(1100.);
+    r.check("Zurücksetzen führt weich zur Standardgröße, danach verschwindet der Knopf", stored().miniature_size == 76. && kit.place(back).is_none(), stored().miniature_size);
+    let now = a.group(second).unwrap();
+    r.check("Wieder kleiner steht die Bubble am Rand auf ihrem alten Platz", near(now.x, home.0, 1.) && near(now.y, home.1, 1.), format!("{:?} {home:?}", (now.x, now.y)));
+    // Mit der Maus neben die Marke: Der Griff rastet auf dem Standard ein.
+    slide(slider, 150.);
+    let r_ = at(slider);
+    let x = r_.x + 16. + 9. + (76. - 48.) / (204. - 48.) * (r_.width - 32. - 18.) + 3.;
+    let (b, k) = (sys::bounds(h), kit.scale());
+    for m in [WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP] {
+        mouse(h, m, b.x + x * k, b.y + (r_.bottom() - 19.) * k);
+    }
+    run::wait(1100.);
+    r.check("Der Regler rastet nahe der Marke auf dem Standard ein", stored().miniature_size == 76., stored().miniature_size);
+    sys::pretend_cursor(Some((-30000, -30000)));
+
+    kit.press(settings::SHOW_NAME);
+    run::wait(100.);
+    r.check("Der Name unter der Bubble lässt sich auch hier ausblenden", !a.group(first).unwrap().show_name && a.group(second).unwrap().show_name, "");
+    kit.press(settings::SHOW_NAME);
+    run::wait(100.);
+
+    // Eigene Größe nur für die erste Bubble
+    slide(slider, 90.);
+    kit.press(settings::OWN_SIZE);
+    run::wait(100.);
+    r.check("Eigene Größe beginnt bei der allgemeinen", a.group(first).unwrap().size == Some(90.) && a.group(second).unwrap().size.is_none(), "");
+    slide(slider, 170.);
+    run::wait(400.);
+    r.check("Eigene Größe gilt nur für diese Bubble", near(edge(0), 170., 0.01) && near(edge(1), 90., 0.01) && stored().miniature_size == 90., format!("{} {}", edge(0), edge(1)));
+    r.check("Eigene Größe wird gespeichert", on_disk()?.groups[0].size == Some(170.) && on_disk()?.groups[1].size.is_none(), "");
+    r.check("Symbole und Rundung wachsen mit der eigenen Größe", {
+        let g = bubble(0).grid();
+        near(g.pad / bubble(0).scale(), 170. * 10. / 76., 0.01) && near(geometry::bubble_radius(&stored(), a.group(first).as_ref()), 170. * stored().corner_roundness / 100., 0.001)
+    }, "");
+    let large = at(("buehne", 0)).width;
+    shot("size-own.png")?;
+    w.select(second);
+    run::wait(400.);
+    r.check("Die Bühne zeigt die Größe der ausgewählten Bubble", at(("buehne", 0)).width < large, "");
+    slide(slider, 60.);
+    r.check("Der allgemeine Regler lässt eigene Größen stehen", near(edge(0), 170., 0.01) && near(edge(1), 60., 0.01), "");
+    shot("size-general.png")?;
+    kit.press(stage::LINK);
+    run::wait(400.);
+    w.select_scope(Scope::Folder);
+    run::wait(400.);
+    slide(("groesse", 2), 3. * 130. + 48.);
+    r.check("Die Kette bewegt nur die allgemeine Größe", stored().miniature_size > 60. && a.group(first).unwrap().size == Some(170.), stored().miniature_size);
+    kit.press(stage::LINK);
+    run::wait(300.);
+    kit.press(("standard", 2));
+    run::wait(1100.);
+    r.check("Auch der Ordner geht auf seine Standardgröße zurück", stored().tile_size == 116., stored().tile_size);
+    w.select_scope(Scope::Bubble);
+    w.select(first);
+    run::wait(400.);
+    kit.press(back);
+    run::wait(1100.);
+    r.check("Zurücksetzen einer eigenen Größe führt zur allgemeinen", near(a.group(first).unwrap().size.unwrap_or(0.), stored().miniature_size, 0.51), "");
+    slide(slider, 140.);
+    // Öffnen und Schließen beginnt und endet genau auf der großen Bubble.
+    if let Some(f) = open(0) {
+        r.check("Der Ordner geht aus der eigenen Größe auf", f.bounds().width > 0. && bubble(0).expanded.get(), "");
+        a.close_flyout();
+        quiet();
+    }
+    let theme = stored().theme;
+    set(|s| s.theme = "Dark".into());
+    a.apply_settings();
+    run::wait(400.);
+    shot("size-own-dark.png")?;
+    set(|s| s.theme = theme);
+    a.apply_settings();
+    kit.press(settings::OWN_SIZE);
+    run::wait(300.);
+    r.check("Ohne eigene Größe gilt wieder die allgemeine", a.group(first).unwrap().size.is_none() && near(edge(0), stored().miniature_size, 0.01), edge(0));
+    *a.state.borrow_mut() = old;
+    a.apply_appearance();
+    run::wait(300.);
     Ok(())
 }
 /// Leiste am unteren Rand: Auswahl, Stift, Umbenennen, Ziehen; dazu der ruhige Wechsel der Reiter
@@ -971,7 +1080,7 @@ fn folder_tab(r: &Report, a: &App) -> Res<()> {
     r.check("Größenregler verändert den Ordner auf der Bühne sofort", near(expected.width, 432., 0.01) && at(("buehne", 1)).width > small.width, expected.width);
     // In jeder erlaubten Größe bleiben die drei Teile getrennt und ganz auf der Bühne.
     let mut fits = true;
-    for (height, bubble, tile) in [(560., 144., 160.), (560., 48., 76.), (760., 144., 160.), (900., 144., 76.)] {
+    for (height, bubble, tile) in [(560., SIZES.1, 160.), (560., 48., 76.), (760., SIZES.1, 160.), (900., SIZES.1, 76.)] {
         resize(height);
         let set = BubbleSettings { miniature_size: bubble, tile_size: tile, ..stored() };
         let (width, full) = (kit.size().0, w.stage_heights().0);
@@ -1600,7 +1709,7 @@ fn rest(r: &Report, a: &App) -> Res<()> {
     if let Some(store) = apps.iter().find(|e| targets::is_store(&e.target)) {
         let icon = Rc::new(Cell::new(None));
         let slot = icon.clone();
-        let now = shell::icon(&store.target, move |i| slot.set(Some(i.is_some())));
+        let now = shell::icon(&store.target, 48., move |i| slot.set(Some(i.is_some())));
         r.check("Store-Icon abgerufen", now.is_some() || (wait_until(5000., || icon.get().is_some()) && icon.get() == Some(true)), "");
     }
     set(|s| s.theme = "Dark".into());
@@ -1733,7 +1842,7 @@ fn keyboard(r: &Report, a: &App) {
     };
     let there = walk(false);
     let names: Vec<&str> = there.iter().flatten().map(|i| i.0).collect();
-    let want = ["sprache", "schliessen", "buehne", "buehne", "buehne", "kette", "reiter", "reiter", "reiter", "reiter", "reiter", "farbe", "glas", "transparenz", "groesse", "rundung", "gruppe", "gruppe", "neu"];
+    let want = ["sprache", "schliessen", "buehne", "buehne", "buehne", "kette", "reiter", "reiter", "reiter", "reiter", "reiter", "farbe", "glas", "transparenz", "rundung", "groesse", "haken", "haken", "gruppe", "gruppe", "neu"];
     r.check("Tabulatortaste geht von oben nach unten durch die Verwaltung", names == want, names.join(" "));
     k.set_focus(None);
     let mut back = walk(true);

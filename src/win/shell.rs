@@ -288,15 +288,41 @@ pub fn save_png(p: &Pixels, path: &str) -> Res<()> {
         Ok(())
     }
 }
-fn extract(target: &str) -> Option<Pixels> {
+/// Vorlagen für Symbole: Die große braucht nur, wer mehr Bildpunkte zeichnet, als die übliche hat.
+const EDGES: (i32, i32) = (128, 256);
+/// Kante der Vorlage für ein Symbol, das `width` Bildpunkte breit erscheint
+pub fn icon_edge(width: f64) -> i32 {
+    if width > EDGES.0 as f64 { EDGES.1 } else { EDGES.0 }
+}
+/// Hat ein Programm nur ein kleines Symbol, setzt Windows es unvergrößert in die Mitte: In der großen Vorlage wäre
+/// es dann halb so groß wie in der üblichen.
+fn only_small(usual: &Pixels, large: &Pixels) -> bool {
+    const CORE: usize = 48;
+    let core = |p: &Pixels| -> Option<Vec<u8>> {
+        let (x, y) = (p.width.checked_sub(CORE)? / 2, p.height.checked_sub(CORE)? / 2);
+        Some((y..y + CORE).flat_map(|row| p.row(row)[x * 4..(x + CORE) * 4].to_vec()).collect())
+    };
+    core(usual).is_some_and(|c| c.chunks_exact(4).any(|v| v != &c[..4]) && core(large).as_ref() == Some(&c))
+}
+fn extract(target: &str, edge: i32) -> Option<Pixels> {
+    let found = extract_at(target, edge);
+    if edge > EDGES.0
+        && let Some(large) = &found
+        && let Some(usual) = extract_at(target, EDGES.0).filter(|u| only_small(u, large))
+    {
+        return Some(usual);
+    }
+    found
+}
+fn extract_at(target: &str, edge: i32) -> Option<Pixels> {
     let ext = extension(target).to_lowercase();
     if [".png", ".jpg", ".jpeg", ".ico", ".bmp"].contains(&ext.as_str()) && files::is_file(target) {
-        return load_image(target, Some(128)).map_err(|e| log::write(&format!("Icon: {e}"))).ok();
+        return load_image(target, Some(edge as u32)).map_err(|e| log::write(&format!("Icon: {e}"))).ok();
     }
     let name = HSTRING::from(if targets::is_web(target) { ".url" } else { target });
     unsafe {
         if let Ok(item) = SHCreateItemFromParsingName::<_, _, IShellItemImageFactory>(&name, None)
-            && let Ok(bitmap) = item.GetImage(SIZE { cx: 128, cy: 128 }, SIIGBF_ICONONLY)
+            && let Ok(bitmap) = item.GetImage(SIZE { cx: edge, cy: edge }, SIIGBF_ICONONLY)
         {
             let p = from_bitmap(bitmap);
             let _ = DeleteObject(bitmap.into());
@@ -393,9 +419,13 @@ fn queue(job: Job) {
 pub fn cached_icons() -> usize {
     ICONS.with(|i| i.cache.borrow().len())
 }
-/// Liefert das Symbol sofort aus dem Speicher oder später über `ready`.
-pub fn icon(target: &str, ready: impl FnOnce(Option<Rc<Icon>>) + 'static) -> Option<Rc<Icon>> {
-    let key = upper(target);
+/// Liefert das Symbol sofort aus dem Speicher oder später über `ready`. `width` ist die gezeichnete Breite in
+/// Bildpunkten. Fehlt die große Vorlage noch, kommt bis dahin die übliche.
+pub fn icon(target: &str, width: f64, ready: impl FnOnce(Option<Rc<Icon>>) + 'static) -> Option<Rc<Icon>> {
+    let (edge, usual) = (icon_edge(width), upper(target));
+    let key = if edge == EDGES.0 { usual.clone() } else { format!("{usual}|{edge}") };
+    let small = move || ICONS.with(|i| i.cache.borrow().get(&usual).cloned().flatten());
+    let meanwhile = small();
     let found = ICONS.with(|i| i.cache.borrow().get(&key).cloned());
     if let Some(found) = found {
         return found;
@@ -409,9 +439,9 @@ pub fn icon(target: &str, ready: impl FnOnce(Option<Rc<Icon>>) + 'static) -> Opt
     if first {
         let target = target.to_string();
         queue(Box::new(move || {
-            let pixels = extract(&target);
+            let pixels = extract(&target, edge);
             run::remote(move || {
-                let icon = pixels.map(|p| Rc::new(Icon::new(p)));
+                let icon = pixels.map(|p| Rc::new(Icon::new(p))).or_else(small);
                 let waiting = ICONS.with(|i| {
                     i.order.borrow_mut().push_back(key.clone());
                     i.cache.borrow_mut().insert(key.clone(), icon.clone());
@@ -427,7 +457,7 @@ pub fn icon(target: &str, ready: impl FnOnce(Option<Rc<Icon>>) + 'static) -> Opt
             });
         }));
     }
-    None
+    meanwhile
 }
 fn ask<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, ready: impl FnOnce(T) + 'static) {
     thread_local! {

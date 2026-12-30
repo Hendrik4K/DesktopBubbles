@@ -1,7 +1,7 @@
 //! Zeichnen ohne Grafikkarte: Direct2D in Software auf eine 32-Bit-Fläche mit Alphakanal.
 use std::mem::ManuallyDrop;
 use crate::core::text::wide;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::rc::Rc;
 use windows::Win32::Foundation::{HWND, POINT, RECT, SIZE};
 use windows::Win32::Graphics::Direct2D::Common::*;
@@ -155,14 +155,38 @@ impl Pixels {
     }
 }
 
-/// Symbol in voller Größe; beim Zeichnen wird wie im Original einfach linear verkleinert.
-pub struct Icon(Pixels);
+/// Symbol in voller Größe samt halbierten Stufen. Zu stark auf einmal verkleinert zerreißen feine Linien, aus
+/// einer zu knappen Vorlage werden sie weich. Deshalb hat die Vorlage immer etwas Reserve.
+pub struct Icon {
+    full: Pixels,
+    halves: OnceCell<Vec<Pixels>>,
+}
 impl Icon {
     pub fn new(source: Pixels) -> Self {
-        Self(source)
+        Self { full: source, halves: OnceCell::new() }
     }
     pub fn aspect(&self) -> f64 {
-        self.0.width as f64 / self.0.height.max(1) as f64
+        self.full.width as f64 / self.full.height.max(1) as f64
+    }
+    /// Kleinste Stufe mit genug Reserve für `width` Bildpunkte
+    pub fn step(&self, width: f64) -> &Pixels {
+        const RESERVE: f64 = 1.5;
+        let width = width * RESERVE;
+        if width * 2. > self.full.width as f64 {
+            return &self.full;
+        }
+        let halves = self.halves.get_or_init(|| {
+            let mut list: Vec<Pixels> = vec![];
+            loop {
+                let last = list.last().unwrap_or(&self.full);
+                if last.width.min(last.height) < 24 {
+                    return list;
+                }
+                let next = last.resized(last.width / 2, last.height / 2);
+                list.push(next);
+            }
+        });
+        halves.iter().rev().find(|p| p.width as f64 >= width).unwrap_or(&self.full)
     }
 }
 
@@ -595,14 +619,15 @@ impl Canvas<'_> {
         }
     }
     pub fn icon(&self, icon: &Icon, r: Rect, opacity: f64) {
-        self.image(&icon.0, r, opacity);
+        let m = *self.transform.borrow();
+        self.image(icon.step(r.width * (m.M11 as f64).hypot(m.M12 as f64)), r, opacity);
     }
     /// Sorgfältig verkleinert und genau auf Bildpunkten
     pub fn icon_fine(&self, icon: &Icon, r: Rect) {
         let m = *self.transform.borrow();
         let (sx, sy) = (m.M11 as f64, m.M22 as f64);
         let (w, h) = ((r.width * sx).round().max(1.), (r.height * sy).round().max(1.));
-        self.image(&icon.0.resized(w as usize, h as usize), Rect::new(r.x, r.y, w / sx, h / sy), 1.);
+        self.image(&icon.full.resized(w as usize, h as usize), Rect::new(r.x, r.y, w / sx, h / sy), 1.);
     }
     pub fn clip(&self, r: Rect, body: impl FnOnce()) {
         unsafe {

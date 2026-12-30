@@ -357,7 +357,7 @@ impl Flyout {
             let seen = |i: usize| self.page_of(i) == self.page.get();
             tiles.iter().enumerate().filter(|(i, _)| seen(*i) || *i < 9).filter_map(|(i, t)| Some((i, t.icon.clone()?, seen(i).then(|| icon(i))))).collect()
         };
-        let radii = (s.bubble_corner_radius * from.width / s.miniature_size.max(1.), self.radius() * k);
+        let radii = (geometry::radius(s.corner_roundness, from.width, from.height), self.radius() * k);
         let m = Motion::new(open, from, to, radii, self.anchor.grid(), icons);
         let area = motion::path(from, to);
         *self.canvas.borrow_mut() = Some((Surface::new(area.width as i32, area.height as i32), area));
@@ -596,9 +596,10 @@ impl Flyout {
         let items = app().group(self.group).map(|g| g.items).unwrap_or_default();
         *self.tiles.borrow_mut() = items.into_iter().map(Tile::new).collect();
         let targets: Vec<(Guid, String)> = self.tiles.borrow().iter().map(|t| (t.entry.id, app().resolve(&t.entry.target))).collect();
+        let width = (app().state.borrow().settings.tile_size * 72. / 116.).min(112.) * self.anchor.scale();
         for (i, (id, target)) in targets.into_iter().enumerate() {
             let me = Rc::downgrade(self);
-            let icon = shell::icon(&target, move |icon| {
+            let icon = shell::icon(&target, width, move |icon| {
                 let Some(me) = me.upgrade() else { return };
                 if let Some(t) = me.tiles.borrow_mut().iter_mut().find(|t| t.entry.id == id) {
                     t.icon = icon;

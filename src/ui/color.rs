@@ -97,7 +97,7 @@ impl ColorPanel {
             me.saturation.set(v);
             me.from_wheel();
         });
-        u.slider(SATURATION, Rect::new(r.x, y - 8., 34., 160.), Rect::new(r.x + 5., y, 24., 144.), true, (0., 1., 0.01, 0.1), saturation, (&fill, WHITE), "", set);
+        u.slider(SATURATION, Rect::new(r.x, y - 8., 34., 160.), Rect::new(r.x + 5., y, 24., 144.), true, (0., 1., 0.01, 0.1), saturation, None, (&fill, WHITE), "", set);
         u.named(SATURATION, &t("Sättigung", "Saturation"));
         self.wheel(u, Rect::new(r.x + 38., y, 144., 144.));
 
@@ -107,7 +107,7 @@ impl ColorPanel {
         let mut row = |id: Id, name: String, value: f64, paint: (&Paint, Rgba), hint: &str, set: Rc<dyn Fn(f64)>| {
             let label = u.text(&name, SMALL, x, y, l.ink);
             let track = Rect::new(x, y + label + 4., w - 42., 24.);
-            let shown = u.slider(id, Rect::new(x, y, w, label + 28.), track, false, (0., 1., 0.01, 0.1), value, paint, hint, set);
+            let shown = u.slider(id, Rect::new(x, y, w, label + 28.), track, false, (0., 1., 0.01, 0.1), value, None, paint, hint, set);
             u.named(id, &if id == OPACITY { t("Deckkraft der Steuerelemente", "Control opacity") } else { name.clone() });
             u.label(&sys::percent(shown), SMALL, Rect::new(x + w - 42., track.y, 42., 24.), Align::Right, l.ink);
             y += label + 28. + 10.;

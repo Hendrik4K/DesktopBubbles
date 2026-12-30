@@ -3,7 +3,7 @@ use super::{files, json};
 use crate::core::color::ColorValue;
 use crate::core::geometry::radius;
 use crate::core::loc::t;
-use crate::core::model::{BubbleGroup, BubbleState, Guid, Part, SIZES, Style, TILES};
+use crate::core::model::{BubbleGroup, BubbleState, Guid, Part, SIZES, Style, TILES, USUAL_SIZE, USUAL_TILE};
 use crate::core::text::{directory, full_path};
 use crate::core::{Fault, Res, pages, targets};
 use std::cell::{Cell, RefCell};
@@ -233,8 +233,11 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
     s.app_opacity = within(s.app_opacity, 0.2, 0.95, 0.65);
     s.opacity = within(s.opacity, 0., 0.95, 0.35);
     s.glass = within(s.glass, 0., 1., 0.55);
-    s.tile_size = within(s.tile_size, TILES.0, TILES.1, 116.);
-    s.miniature_size = within(s.miniature_size, SIZES.0, SIZES.1, 76.);
+    s.tile_size = within(s.tile_size, TILES.0, TILES.1, USUAL_TILE);
+    s.miniature_size = within(s.miniature_size, SIZES.0, SIZES.1, USUAL_SIZE);
+    for g in &mut state.groups {
+        g.size = g.size.map(|v| within(v, SIZES.0, SIZES.1, s.miniature_size));
+    }
     if let Some(f) = &mut s.folder_style {
         *f = Style { glass: within(f.glass, 0., 1., s.glass), liquid: f.liquid, strength: within(f.strength, 0., 1., s.liquid_strength), roundness: within(f.roundness, 0., 50., s.corner_roundness) };
     }

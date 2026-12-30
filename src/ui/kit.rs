@@ -367,6 +367,11 @@ impl Kit {
         }
         !self.smooth.borrow().is_empty()
     }
+    /// Lässt einen Regler von selbst zu einem Wert gleiten.
+    pub fn slide(self: &Rc<Self>, id: Id, (from, to): (f64, f64), (min, max): (f64, f64), section: u8, changed: Rc<dyn Fn(f64)>) {
+        self.smooth.borrow_mut().insert(id, Smooth { target: to, value: from, dragging: false, min, max, step: 1., section, changed });
+        self.wake();
+    }
     pub fn drop_sliders(&self) {
         self.smooth.borrow_mut().clear();
     }
@@ -1034,7 +1039,7 @@ impl Ui<'_> {
 
     /// Regler; die ganze Zone ist Griff. Liefert den gezeigten Wert.
     #[allow(clippy::too_many_arguments)]
-    pub fn slider(&self, id: Id, zone: Rect, track: Rect, upright: bool, range: (f64, f64, f64, f64), value: f64, paint: (&Paint, Rgba), hint: &str, changed: Rc<dyn Fn(f64)>) -> f64 {
+    pub fn slider(&self, id: Id, zone: Rect, track: Rect, upright: bool, range: (f64, f64, f64, f64), value: f64, mark: Option<f64>, paint: (&Paint, Rgba), hint: &str, changed: Rc<dyn Fn(f64)>) -> f64 {
         let (min, max, step, large) = range;
         let shown = self.k.smooth.borrow().get(&id).map_or(value, |s| s.value).clamp(min, max);
         let share = if max > min { (shown - min) / (max - min) } else { 0. };
@@ -1047,6 +1052,10 @@ impl Ui<'_> {
             self.c.fill(Rect::new(track.x, mid - 3., track.width, 6.), 3., paint.0);
             let x = track.x + share * (track.width - 18.);
             self.c.fill(Rect::new(track.x, mid - 3., x - track.x, 6.), 3., &paint.1.into());
+            if let Some(m) = mark.filter(|m| max > min && (min..=max).contains(m)) {
+                let x = track.x + 9. + (m - min) / (max - min) * (track.width - 18.);
+                self.c.fill(Rect::new(x - 1., mid - 8., 2., 16.), 1., &look().muted.into());
+            }
             self.c.ellipse(Rect::new(x, mid - 9., 18., 18.), WHITE, Rgba::argb(0x55787880), 1.);
         }
         let k = Rc::downgrade(self.k);
@@ -1055,7 +1064,9 @@ impl Ui<'_> {
             let Some(k) = k.upgrade() else { return false };
             let at = |x: f64, y: f64| {
                 let share = if upright { 1. - (y - track.y - 9.) / (track.height - 18.).max(1.) } else { (x - track.x - 9.) / (track.width - 18.).max(1.) };
-                min + share.clamp(0., 1.) * (max - min)
+                let v = min + share.clamp(0., 1.) * (max - min);
+                // Nahe der Markierung rastet der Griff ein.
+                mark.filter(|m| ((v - m) / (max - min) * (track.width - 18.)).abs() < 5.).unwrap_or(v)
             };
             match e {
                 Event::Down(x, y) => {

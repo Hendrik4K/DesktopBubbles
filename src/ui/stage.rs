@@ -19,6 +19,9 @@ pub const LINK: Id = ("kette", 0);
 const FRAME: f64 = 9.;
 /// Maße des kleinen Fensters
 const MODEL: (f64, f64) = (190., 226.);
+/// So groß erscheint die kleinste und die größte Bubble. Die kleinen sind fast in Originalgröße, die größten
+/// kleiner, damit der Ordner daneben Platz behält.
+const SHOWN: (f64, f64) = (56., 168.);
 /// Kettenknopf
 const LINK_SIZE: f64 = 40.;
 
@@ -38,13 +41,16 @@ impl Layout {
         let (left, mid) = ((w - wide) / 2., h / 2.);
         let room = (h - 2. * (FRAME + 13.)).max(40.);
         let centered = |x: f64, width: f64, height: f64| Rect::new(x - width / 2., mid - height / 2., width, height);
-        let (kb, kw) = ((room / SIZES.1).min(1.), (room / MODEL.1).min(1.));
-        let x = left + 24. + FRAME + SIZES.1 * kb / 2.;
+        let (fit, kw) = ((room / SHOWN.1).min(1.), (room / MODEL.1).min(1.));
+        let share = ((s.miniature_size - SIZES.0) / (SIZES.1 - SIZES.0)).clamp(0., 1.);
+        let kb = (SHOWN.0 + (SHOWN.1 - SHOWN.0) * share) * fit / s.miniature_size.max(1.);
+        let slot = SHOWN.1 * fit;
+        let x = left + 24. + FRAME + slot / 2.;
         let bubble = centered(x, s.miniature_size * kb, s.miniature_size * kb);
         let window = centered(left + wide - 24. - MODEL.0 * kw / 2., MODEL.0 * kw, MODEL.1 * kw);
         // Der Ordner bekommt, was zwischen Kette und Fenster frei ist. Kleine Ordner sind etwas größer
         // dargestellt; so ist jeder Schritt des Reglers zu sehen und der größte passt noch.
-        let (from, to) = (x + SIZES.1 * kb / 2. + 2. * FRAME + LINK_SIZE + 12., window.x - 2. * FRAME - 12.);
+        let (from, to) = (x + slot / 2. + 2. * FRAME + LINK_SIZE + 12., window.x - 2. * FRAME - 12.);
         let f = geometry::folder(s);
         let most = |tile: f64| geometry::folder(&BubbleSettings { tile_size: tile, ..s.clone() });
         let (small, large) = (most(TILES.0), most(TILES.1));

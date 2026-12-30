@@ -328,7 +328,7 @@ fn grenzen_der_darstellung() {
     validate(&mut s).unwrap();
     let x = &s.settings;
     assert!(x.corner_roundness == 14. && x.app_corner_radius == 8. && near(x.bubble_corner_radius, 10.64) && x.window_opacity == 0.35 && x.tile_size == 160. && x.opacity == 0.95 && x.app_color == "#7B6BFF");
-    for (v, e) in [(f64::NAN, 76.), (999., 144.), (-1., 48.)] {
+    for (v, e) in [(f64::NAN, 76.), (999., 204.), (-1., 48.)] {
         let mut s = with(|s| s.miniature_size = v);
         validate(&mut s).unwrap();
         assert_eq!(s.settings.miniature_size, e);
@@ -726,6 +726,50 @@ fn verbunden_gilt_jede_aenderung_fuer_beide() {
             assert!(near(x.tile_size / x.miniature_size, k) && (SIZES.0..=SIZES.1).contains(&x.miniature_size) && (TILES.0..=TILES.1).contains(&x.tile_size), "{part:?} {size}: {} {}", x.miniature_size, x.tile_size);
         }
     }
+}
+#[test]
+fn eigene_groesse_einer_bubble() {
+    let mut s = BubbleState { groups: vec![group(|_| ()), group(|g| g.size = Some(180.)), group(|g| g.size = Some(f64::NAN)), group(|g| g.size = Some(900.))], ..Default::default() };
+    s.settings.miniature_size = 90.;
+    s.settings.corner_roundness = 20.;
+    validate(&mut s).unwrap();
+    let sizes = |s: &BubbleState| s.groups.iter().map(|g| s.settings.size_of(Some(g))).collect::<Vec<_>>();
+    assert_eq!(sizes(&s), [90., 180., 90., 204.]);
+    assert!(s.settings.size_of(None) == 90. && near(geometry::bubble_radius(&s.settings, s.groups.get(1)), 36.) && near(geometry::bubble_radius(&s.settings, s.groups.first()), 18.));
+    // Die Kette koppelt nur die allgemeinen Größen.
+    connect(&mut s, Part::Bubble);
+    s.settings.set_size(Part::Folder, 130.);
+    assert!(s.settings.miniature_size > 90. && s.groups[1].size == Some(180.));
+    disconnect(&mut s);
+    assert_eq!(s.groups[1].size, Some(180.));
+    s.groups[1].set_size(20.);
+    assert_eq!(s.groups[1].size, Some(SIZES.0));
+    s.groups[1].set_size(166.);
+    // Datei: nur eigene Größen stehen darin, und sie kommen genauso zurück.
+    let t = Temp::new();
+    let store = StateStore::new(&t.path("groessen.json"));
+    store.save(&mut s).unwrap();
+    let text = std::fs::read_to_string(t.path("groessen.json")).unwrap();
+    assert_eq!(text.matches("\"MiniatureSize\"").count(), 1 + 3, "{text}");
+    assert_eq!(store.load().unwrap(), s);
+}
+#[test]
+fn symbole_kommen_aus_der_passenden_stufe() {
+    use desktopbubbles::win::gfx::{Icon, Pixels};
+    use desktopbubbles::win::shell;
+    let icon = Icon::new(Pixels::new(256, 256));
+    for (drawn, step) in [(300., 256), (129., 256), (100., 256), (85., 128), (47., 128), (42., 64), (26., 64), (12., 32), (3., 16)] {
+        assert_eq!(icon.step(drawn).width, step, "{drawn}");
+    }
+    // Nie aus einer kleineren Vorlage, solange eine größere da ist
+    assert!(shell::icon_edge(47.) == 128 && shell::icon_edge(128.) == 128 && shell::icon_edge(129.) == 256);
+    // Ein feines Schachbrett bleibt beim Verkleinern gleichmäßig grau, statt zu flimmern.
+    let mut p = Pixels::new(128, 128);
+    for (i, v) in p.data.chunks_exact_mut(4).enumerate() {
+        v.copy_from_slice(&[if (i % 128 + i / 128) % 2 == 0 { 255 } else { 0 }; 4]);
+    }
+    let icon = Icon::new(p);
+    assert!(icon.step(26.).data.iter().all(|v| (127..=128).contains(v)));
 }
 #[test]
 fn alte_dateien_behalten_ihr_aussehen() {

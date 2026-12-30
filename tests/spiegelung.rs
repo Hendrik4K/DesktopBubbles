@@ -1,7 +1,7 @@
 //! Die Spiegelung einer stehenden Bubble folgt dem Desktop. Läuft ohne Maus, Tastatur und sichtbare Fenster:
 //! Die Bubbles sind durchsichtig, und das Desktopbild gibt der Test vor.
 use desktopbubbles::app::{App, app};
-use desktopbubbles::core::{BubbleGroup, BubbleSettings, BubbleState, Guid, Part};
+use desktopbubbles::core::{BubbleGroup, BubbleSettings, BubbleState, Guid, Part, geometry};
 use desktopbubbles::duplicates::Duplicates;
 use desktopbubbles::start;
 use desktopbubbles::ui::look;
@@ -34,7 +34,7 @@ fn expected(desk: &Pixels, i: usize) -> Vec<u8> {
     let a = app();
     let s = a.state.borrow();
     let k = sys::scale(b.hwnd());
-    let o = look::liquid(&s.settings, Part::Bubble, s.group(b.group), s.settings.bubble_corner_radius * k, k);
+    let o = look::liquid(&s.settings, Part::Bubble, s.group(b.group), geometry::bubble_radius(&s.settings, s.group(b.group)) * k, k);
     let g = glass::prepare(&cut, k, l as f64, u as f64);
     glass::render(&g, t.x.round_ties_even() - l as f64, t.y.round_ties_even() - u as f64, t.width.ceil() as usize, t.height.ceil() as usize, &o, 1.).data
 }

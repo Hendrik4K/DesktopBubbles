@@ -47,6 +47,9 @@ Zuletzt lief er vollständig mit dem neuen Einstellungsfenster (30.12.2026): 240
 | Umschalt+Tab, Enter | ✔ | S |
 | Symbolmenü: Starten, Zurück zum Desktop, Aus Gruppe löschen | ✔ | S |
 | Größe, Rundung, Transparenz bis 100 % | ✔ | S, B |
+| Bubbles bis 204 px, Marke und Einrasten beim Standard, Zurücksetzen, am Rand wieder am alten Platz | △ | V, T; das Original endet bei 144 px |
+| Eigene Größe je Bubble, unabhängig von der Kette | △ | V, T; im Original nicht vorhanden |
+| Symbole aus passender Vorlage in jeder Größe | △ | T, Bilder in vier Größen; auf einem Bildschirm mit mehr als 100 % ○ |
 | Immer gleich großer Ordner mit 3 Reihen, gefüllt von oben links; zweite Seite und Punkte erst ab dem zehnten Symbol | △ | T mit 0 bis 19 Einträgen; das Original wächst mit dem Inhalt |
 | Seiten mit Punkten statt Bildlaufleiste: Mausrad, Punkte, Pfeiltasten, Tab über alle Seiten | △ | T mit 31 Einträgen, S mit 93; P mit echter Maus; das Original scrollt |
 | Wischen läuft mit, rastet ein, federt am Ende, startet nichts; senkrecht oder weit hinaus zieht heraus | ✔ | T; Wischen P mit echter Maus; Herausziehen über den Desktop mit echter Maus und Touch ○ |

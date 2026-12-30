@@ -196,6 +196,9 @@ fn group(w: &mut Writer, g: &BubbleGroup) {
     w.double_opt("Opacity", g.opacity);
     w.text_opt("WindowColor", g.window_color.as_deref());
     w.double_opt("WindowOpacity", g.window_opacity);
+    if let Some(size) = g.size {
+        w.double("MiniatureSize", size);
+    }
     w.name("Items");
     w.array(&g.items, |w, e| {
         w.object(|w| {
@@ -375,6 +378,7 @@ fn read_group(r: &Reader) -> Res<Option<BubbleGroup>> {
     g.opacity = r.double_opt("Opacity")?;
     g.window_color = r.text_opt("WindowColor")?;
     g.window_opacity = r.double_opt("WindowOpacity")?;
+    g.size = r.double_opt("MiniatureSize")?;
     match r.get("Items") {
         None => {}
         Some(Value::Null) => return Ok(None),

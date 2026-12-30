@@ -126,9 +126,13 @@ pub struct Style {
     pub strength: f64,
     pub roundness: f64,
 }
-/// Kantenlänge der Bubble und Kachelgröße im Ordner
-pub const SIZES: (f64, f64) = (48., 144.);
+/// Kantenlänge der Bubble und Kachelgröße im Ordner. Die größte Bubble ist so hoch wie zwei Desktop-Symbole
+/// samt Beschriftung übereinander.
+pub const SIZES: (f64, f64) = (48., 204.);
 pub const TILES: (f64, f64) = (76., 160.);
+/// Beides in der üblichen Größe
+pub const USUAL_SIZE: f64 = 76.;
+pub const USUAL_TILE: f64 = 116.;
 impl Default for BubbleSettings {
     fn default() -> Self {
         Self {
@@ -140,7 +144,7 @@ impl Default for BubbleSettings {
             dark_mode_opacity: 1.,
             bubble_color: DEFAULT_ACCENT.into(),
             link_bubble_colors: false,
-            miniature_size: 76.,
+            miniature_size: USUAL_SIZE,
             app_opacity: 0.65,
             window_color: DEFAULT_ACCENT.into(),
             window_opacity: 0.35,
@@ -168,7 +172,7 @@ impl Default for BubbleSettings {
             animation_milliseconds: 160,
             hover_open: false,
             columns: 3,
-            tile_size: 116.,
+            tile_size: USUAL_TILE,
             desktop_integration: true,
             move_desktop_shortcuts: true,
             extra_pages: 3,
@@ -246,6 +250,10 @@ impl BubbleSettings {
         let k = own / other;
         (limits.0.max(beside.0 * k), limits.1.min(beside.1 * k))
     }
+    /// Kantenlänge einer Bubble: ihre eigene oder die gemeinsame
+    pub fn size_of(&self, group: Option<&BubbleGroup>) -> f64 {
+        group.and_then(|g| g.size).unwrap_or(self.miniature_size)
+    }
     pub fn set_size(&mut self, part: Part, size: f64) {
         let (low, high) = self.size_range(part);
         let size = size.clamp(low, high.max(low));
@@ -282,16 +290,21 @@ pub struct BubbleGroup {
     pub opacity: Option<f64>,
     pub window_color: Option<String>,
     pub window_opacity: Option<f64>,
+    /// Eigene Kantenlänge. Fehlt sie, gilt die gemeinsame. Die Kette zum Ordner lässt sie unberührt.
+    pub size: Option<f64>,
     pub items: Vec<AppEntry>,
 }
 impl Default for BubbleGroup {
     fn default() -> Self {
-        Self { id: Guid::new(), name: "Neue Gruppe".into(), show_name: true, x: 150., y: 150., monitor: None, custom_icon: None, color: None, opacity: None, window_color: None, window_opacity: None, items: vec![] }
+        Self { id: Guid::new(), name: "Neue Gruppe".into(), show_name: true, x: 150., y: 150., monitor: None, custom_icon: None, color: None, opacity: None, window_color: None, window_opacity: None, size: None, items: vec![] }
     }
 }
 impl BubbleGroup {
     pub fn index_of(&self, entry: Guid) -> Option<usize> {
         self.items.iter().position(|e| e.id == entry)
+    }
+    pub fn set_size(&mut self, size: f64) {
+        self.size = Some(size.clamp(SIZES.0, SIZES.1));
     }
     pub fn entry(&self, id: Guid) -> Option<&AppEntry> {
         self.items.iter().find(|e| e.id == id)
