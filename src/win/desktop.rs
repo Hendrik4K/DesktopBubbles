@@ -1,5 +1,6 @@
 //! Echter Desktop: Verknüpfungen prüfen und entfernen, Symbolplätze, Beobachtung neuer Verknüpfungen.
 use super::{run, shell, sys};
+use crate::core::icons::{self, Spot, Stray};
 use crate::core::loc::t;
 use crate::core::text::{directory, eq_ic, extension, from_wide, full_path, fully_qualified, trim_separator, upper, wide};
 use crate::core::{Fault, Res};
@@ -36,7 +37,7 @@ fn stamp() -> u64 {
 #[derive(Default)]
 pub struct Platform {
     pub fixture: Option<String>,
-    icons: RefCell<Option<(u64, Option<Vec<Item>>)>>,
+    icons: RefCell<Option<(u64, Option<Vec<Spot>>)>>,
 }
 impl Platform {
     pub fn new(fixture: Option<String>) -> Self {
@@ -122,11 +123,6 @@ pub fn identity(path: &str) -> Option<String> {
 }
 
 // ---------------------------------------------------------------- Symbolplätze
-pub struct Item {
-    pub path: String,
-    pub x: i32,
-    pub y: i32,
-}
 struct Pidl(*mut ITEMIDLIST);
 impl Drop for Pidl {
     fn drop(&mut self) {
@@ -138,6 +134,10 @@ struct View {
     shell: IShellFolder,
 }
 impl View {
+    /// Ordnet Explorer die Symbole selbst an? (S_OK)
+    fn arranges_itself(&self) -> bool {
+        unsafe { (Interface::vtable(&self.folder).GetAutoArrange)(Interface::as_raw(&self.folder)).0 == 0 }
+    }
     fn open() -> windows::core::Result<View> {
         unsafe {
             let windows: IShellWindows = CoCreateInstance(&ShellWindows, None, CLSCTX_ALL)?;
@@ -167,9 +167,9 @@ impl View {
         }
     }
 }
-pub fn items() -> Option<Vec<Item>> {
+pub fn items() -> Option<Vec<Spot>> {
     match View::open() {
-        Ok(v) => Some(v.all().into_iter().map(|(path, _, p)| Item { path, x: p.x, y: p.y }).collect()),
+        Ok(v) => Some(v.all().into_iter().map(|(path, _, p)| Spot { path, x: p.x, y: p.y }).collect()),
         Err(e) => {
             log::write(&format!("Desktop icon positions unavailable: {e}"));
             None
@@ -187,9 +187,7 @@ pub fn place_icons(wanted: &[(String, i32, i32)]) -> (HashSet<String>, HashSet<S
         }
     };
     unsafe {
-        // S_OK heißt: Explorer ordnet selbst an.
-        let auto = (Interface::vtable(&view.folder).GetAutoArrange)(Interface::as_raw(&view.folder));
-        if auto.0 == 0 {
+        if view.arranges_itself() {
             settled.extend(wanted.iter().map(|w| upper(&w.0)));
             return (placed, settled);
         }
@@ -212,6 +210,38 @@ pub fn place_icons(wanted: &[(String, i32, i32)]) -> (HashSet<String>, HashSet<S
         }
     }
     (placed, settled)
+}
+/// Schiebt verdrängte Symbole zurück, soweit ihr Platz frei ist. Liefert, was danach noch nicht dort liegt;
+/// nichts, wenn Explorer nicht antwortet.
+pub fn return_icons(wanted: &[Stray]) -> Option<Vec<Stray>> {
+    let view = View::open().inspect_err(|e| log::write(&format!("Desktop icons could not be returned: {e}"))).ok()?;
+    if view.arranges_itself() {
+        return Some(vec![]);
+    }
+    let spots = |all: &[(String, Pidl, POINT)]| all.iter().map(|(path, _, p)| Spot { path: path.clone(), x: p.x, y: p.y }).collect::<Vec<_>>();
+    let all = view.all();
+    let mut cell = POINT::default();
+    let _ = unsafe { view.folder.GetSpacing(&mut cell) };
+    let live = spots(&all);
+    let moves = icons::moves(wanted, &live, (cell.x, cell.y));
+    for to in &moves {
+        let Some(item) = all.iter().find(|a| eq_ic(&a.0, &to.path)) else { continue };
+        let pidl = item.1.0 as *const ITEMIDLIST;
+        let _ = unsafe { view.folder.SelectAndPositionItems(1, &pidl, Some(&POINT { x: to.x, y: to.y }), SVSI_POSITIONITEM.0 as u32) };
+    }
+    let left = icons::strays(wanted, &live);
+    if left.is_empty() {
+        return Some(left);
+    }
+    log::write(&format!("Desktop icons returned: {} of {} displaced", moves.len(), left.len()));
+    // Nur was eben verdrängt war, zählt weiter; die Lage ist die von jetzt.
+    let left: Vec<Stray> = left.into_iter().map(|s| Stray { now: None, ..s }).collect();
+    Some(icons::strays(&left, &spots(&view.all())))
+}
+/// Für den Installer: merkt sich alle Plätze, bevor er eine ältere App beendet, die das noch nicht selbst tut.
+pub fn remember_icons(file: &str) -> Res<()> {
+    let list = items().ok_or_else(|| Fault::io("Explorer nennt keine Symbolplätze."))?;
+    crate::infra::icons::write(file, &list.into_iter().map(|home| Stray { home, now: None }).collect::<Vec<_>>())
 }
 
 /// Meldet auf dem Oberflächenfaden, wenn in einem Ordner etwas dazukommt, verschwindet oder den Namen wechselt

@@ -3,6 +3,7 @@ pub mod color;
 pub mod cpu;
 pub mod fault;
 pub mod geometry;
+pub mod icons;
 pub mod loc;
 pub mod model;
 pub mod pages;

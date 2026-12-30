@@ -439,7 +439,7 @@ impl Flyout {
             let l = self.layout.get();
             let dots = ((f.p - 0.75) / 0.25).clamp(0., 1.);
             if l.pages > 1 && dots > 0. {
-                c.layer(r, None, dots, None, || c.moved(r.x, r.y, || draw_dots(c, r.width, r.height, radius, l.pages, self.page.get() as f64, self.bright.get())));
+                c.layer(r, None, dots, None, || c.moved(r.x, r.y, || draw_dots(c, r.width, r.height, radius, foot(l.step, l.icon), l.pages, self.page.get() as f64, self.bright.get())));
             }
         });
         surface.present(self.hwnd(), area.x as i32, area.y as i32, 1.);
@@ -645,18 +645,22 @@ impl Flyout {
     }
     pub fn dot(&self, page: usize) -> Dot {
         let l = self.layout.get();
-        Dot::new(page, l.pages, l.width, l.height, self.radius())
+        Dot::new(page, l.pages, l.width, l.height, self.radius(), foot(l.step, l.icon))
     }
     fn hit(&self, x: f64, y: f64) -> Part {
         let l = self.layout.get();
-        if !self.view().contains(x, y) {
-            let first = self.dot(0);
-            let i = ((x - first.x) / first.gap + 0.5).floor();
-            let on = l.pages > 1 && y >= l.height - EDGE && y < l.height && i >= 0. && i < l.pages as f64;
-            return if on { Part::Dot(i as usize) } else { Part::Glass };
+        // Die Punkte stehen im freien Rand der untersten Kacheln und gehen ihnen vor.
+        let first = self.dot(0);
+        let i = ((x - first.x) / first.gap + 0.5).floor();
+        if l.pages > 1 && y >= first.y - first.size / 2. - 4. && y < l.height && i >= 0. && i < l.pages as f64 {
+            return Part::Dot(i as usize);
         }
+        self.tile_at(x, y).map_or(Part::Glass, Part::Tile)
+    }
+    /// Die Kachel an dieser Stelle, auch unter den Punkten; so zählt sie beim Ablegen und Sortieren.
+    fn tile_at(&self, x: f64, y: f64) -> Option<usize> {
         let n = self.tiles.borrow().len();
-        (0..n).find(|i| self.tile_rect(*i).contains(x, y)).map_or(Part::Glass, Part::Tile)
+        (0..n).find(|i| self.view().contains(x, y) && self.tile_rect(*i).contains(x, y))
     }
     fn point(&self) -> (f64, f64) {
         let ((x, y), (l, t), k) = (sys::cursor(), self.at.get(), self.scale.get());
@@ -824,8 +828,9 @@ impl Flyout {
         let s = Surface::new(b.width as i32, b.height as i32);
         s.draw(k, true, |c| self.draw(c));
         if l.pages > 1 {
-            self.bright.set(bright(&s, ((l.height - EDGE) * k) as usize));
-            s.draw(k, false, |c| draw_dots(c, l.width, l.height, self.radius(), l.pages, self.position(), self.bright.get()));
+            let d = self.dot(0);
+            self.bright.set(bright(&s, ((d.y - d.size) * k) as usize, ((d.y + d.size) * k) as usize));
+            s.draw(k, false, |c| draw_dots(c, l.width, l.height, self.radius(), foot(l.step, l.icon), l.pages, self.position(), self.bright.get()));
         }
         s
     }
@@ -1180,10 +1185,7 @@ impl Flyout {
         if self.picked.get().is_some() {
             self.offset.set((dx, dy));
             self.lean(x, y);
-            let over = match self.hit(x, y) {
-                Part::Tile(i) if self.picked.get() != Some(i) && !self.sliding() => Some(i),
-                _ => None,
-            };
+            let over = self.tile_at(x, y).filter(|i| self.picked.get() != Some(*i) && !self.sliding());
             self.aim_at(over);
             return self.run_animation();
         }
@@ -1223,17 +1225,22 @@ pub struct Dot {
     gap: f64,
     size: f64,
 }
+/// Freier Raum unter den Symbolen der untersten Reihe; die Punkte stehen in seiner Mitte.
+pub fn foot(tile: f64, icon: f64) -> f64 {
+    EDGE + (tile - icon) / 2.
+}
 impl Dot {
-    fn new(page: usize, pages: usize, width: f64, height: f64, radius: f64) -> Self {
+    fn new(page: usize, pages: usize, width: f64, height: f64, radius: f64, foot: f64) -> Self {
         let room = width - 2. * EDGE.max(radius * 0.6);
-        let gap = (room / pages.max(1) as f64).min(16.);
-        Self { x: width / 2. + (page as f64 - (pages as f64 - 1.) / 2.) * gap, y: height - EDGE * 0.62, gap, size: (gap * 0.45).min(7.) }
+        let gap = (room / pages.max(1) as f64).min(20.);
+        let size = gap * 0.45;
+        Self { x: width / 2. + (page as f64 - (pages as f64 - 1.) / 2.) * gap, y: height - foot / 2., gap, size }
     }
 }
-/// Ist das Glas unten, wo die Punkte stehen, hell? Was durchscheint, zählt als mittleres Grau.
-fn bright(s: &Surface, top: usize) -> bool {
+/// Ist das Glas dort, wo die Punkte stehen, hell? Was durchscheint, zählt als mittleres Grau.
+fn bright(s: &Surface, top: usize, bottom: usize) -> bool {
     let (w, h) = (s.width as usize, s.height as usize);
-    let strip = &s.bytes()[(top.min(h) * w * 4)..];
+    let strip = &s.bytes()[top.min(h) * w * 4..bottom.max(top).min(h) * w * 4];
     let (mut sum, mut n) = (0., 0.);
     for p in strip.chunks_exact(4).enumerate().filter(|(i, _)| (i % w).abs_diff(w / 2) < w / 4).map(|(_, p)| p) {
         sum += 0.114 * p[0] as f64 + 0.587 * p[1] as f64 + 0.299 * p[2] as f64 + (255 - p[3]) as f64 / 2.;
@@ -1242,13 +1249,13 @@ fn bright(s: &Surface, top: usize) -> bool {
     sum > 145. * n
 }
 /// Seitenanzeige unten im Glas; `at` ist die Lage in Seiten.
-pub fn draw_dots(c: &Canvas, width: f64, height: f64, radius: f64, pages: usize, at: f64, bright: bool) {
+pub fn draw_dots(c: &Canvas, width: f64, height: f64, radius: f64, foot: f64, pages: usize, at: f64, bright: bool) {
     if pages < 2 {
         return;
     }
     let look = look();
     for page in 0..pages {
-        let d = Dot::new(page, pages, width, height, radius);
+        let d = Dot::new(page, pages, width, height, radius, foot);
         let on = (1. - (page as f64 - at).abs()).clamp(0., 1.);
         if look.contrast {
             c.circle(d.x, d.y, d.size / 2., look.surface.mix(look.ink, on), look.ink, 1.);
@@ -1486,7 +1493,7 @@ impl DropZone for Zone {
     fn dropped(&self, data: &IDataObject, _: i32, _: i32) {
         let Some(f) = self.0.upgrade() else { return };
         let (x, y) = f.point();
-        let index = if let Part::Tile(i) = f.hit(x, y) { Some(i) } else { None };
+        let index = f.tile_at(x, y);
         app().receive_drop(f.group, data, false, index);
         let f = f.clone();
         run::post(move || f.refresh());

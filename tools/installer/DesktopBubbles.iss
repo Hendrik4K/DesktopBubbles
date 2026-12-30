@@ -341,6 +341,25 @@ begin
   Log('APP_QUIT_TIMEOUT');
 end;
 
+#if PreviewOnly != "1"
+{ While quitting, the app lays its shortcuts back onto the desktop, and Explorer then displaces other icons.
+  Versions up to 26.12.30 do not put those back. The new program notes all positions first and returns them
+  after its start. Reading only; without an answer the update simply goes on. }
+procedure RememberIcons;
+var Code: Integer;
+begin
+  if not DirExists(InstallDirectory + '\data') then Exit;
+  try
+    ExtractTemporaryFile('DesktopBubbles.exe');
+    if Exec(ExpandConstant('{tmp}\DesktopBubbles.exe'), '--remember-icons "' + InstallDirectory + '\data\desktop-icons.json"', '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      Log('ICON_SPOTS_NOTED: ' + IntToStr(Code))
+    else Log('ICON_SPOTS_SKIPPED: ' + IntToStr(Code));
+  except
+    Log('ICON_SPOTS_SKIPPED: ' + GetExceptionMessage);
+  end;
+end;
+#endif
+
 function OfferOpenApp: Boolean;
 begin
   { A running app is started again by setup itself, so the checkbox would only open it twice. }
@@ -517,6 +536,9 @@ begin
   else if AppRunning then
   begin
     WasRunning := True;
+#if PreviewOnly != "1"
+    RememberIcons;
+#endif
     if not QuitRunningApp then Result := CustomMessage('CloseAppFirst');
   end;
 end;

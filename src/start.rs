@@ -132,6 +132,17 @@ fn launch(args: &[String], code: &Rc<Cell<i32>>) -> Res<()> {
     {
         return files::write(file, b"DesktopBubbles launch probe", false);
     }
+    if let [a, file] = args
+        && a == "--remember-icons"
+    {
+        // Der Installer wartet darauf; antwortet Explorer nicht, geht es ohne weiter.
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            std::process::exit(3);
+        });
+        code.set(if desktop::remember_icons(file).is_ok() { 0 } else { 3 });
+        return Ok(());
+    }
     let has = |name: &str| args.iter().any(|a| a == name);
     let (smoke, visual, idle) = (has("--smoke-test"), has("--design-preview"), has("--measure-idle"));
     let program = diagnostics::executable();
@@ -183,6 +194,7 @@ fn launch(args: &[String], code: &Rc<Cell<i32>>) -> Res<()> {
     if a.park.get() {
         let state = a.state.borrow().clone();
         a.shortcuts.unpark(&state)?.iter().for_each(|n| log::write(n));
+        a.return_icons_after_start();
         let d = Duplicates::new(desktop::personal_desktop(), desktop::shared_desktop());
         *a.duplicates.borrow_mut() = Some(d.clone());
         run::post(move || run::post(move || d.start()));

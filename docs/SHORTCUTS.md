@@ -17,6 +17,7 @@ data/groups.json                         Schema 6
 data/groups.json.bak                     vorheriger Stand
 data/shortcuts/<GUID>.lnk                 bytegetreue Kopie, alternativ .url
 data/shortcuts/<GUID>.lnk.json            Wiederherstellungsjournal
+data/desktop-icons.json                  verdrängte Desktop-Symbole, nur bis zum nächsten Start
 ```
 
 Gruppeneinträge speichern `bubble-link:<GUID>.lnk`. Nur GUID-Dateinamen mit `.lnk` oder `.url` sind erlaubt; keine frei bestimmbaren relativen Pfade. `ShortcutVault.Resolve` verwendet den aktuellen Datenordner. Das lokale Journal enthält Quelle, SHA-256, Übernahmewunsch, Phase und Rückgabeort.
@@ -51,6 +52,12 @@ Beim Entfernen der letzten Gruppenreferenz wird ein übernommener persönlicher 
 Rückgabe verwendet eine geflushte temporäre Datei und Umbenennung ohne Überschreiben. Gleicher Hash am Ziel wird wiederverwendet. Anderer Inhalt erhält einen Namen wie `Launcher (Bubble 1).lnk`. Die Sicherung bleibt erhalten. Rechtsklick kann zusätzlich zurückholen; **Zahnrad → Desktop-Verknüpfungen wiederherstellen** bezieht erhaltene, weiterhin rückgabepflichtige Journale aus entfernten Gruppen ein.
 
 Seit 1.8.1 gehen Rückgaben nach einer nachträglichen Desktop-Umleitung (etwa von `C:\Users\…\Desktop` nach `D:\Desktop`) auf den heutigen persönlichen Desktop. Maßgeblich ist der Übernahmevermerk im Journal, der nur bei Übernahme vom damaligen eigenen Desktop gesetzt wird; importierte Sicherungen tragen ihn nie. Am früheren Ort wird nichts geschrieben oder gelöscht. Das Journal garantiert keine verteilte Transaktion über Cloud-Sync, mehrere Rechner oder beliebige Strom-/Datenträgerausfälle.
+
+## Plätze der anderen Desktop-Symbole · 26.12.30
+
+Beim Beenden legt die App ihre Verknüpfungen auf den Desktop zurück, beim Start nimmt sie sie wieder auf. Für die neuen Dateien kann Explorer vorhandene Symbole verschieben. Die App merkt sich deshalb vorher alle Plätze und schiebt verdrängte Symbole zurück, sobald ihr Platz frei ist (`src/core/icons.rs`). Belegt dort noch eine zurückgelegte Verknüpfung den Platz, steht das Symbol mit Soll und Ist in `data/desktop-icons.json` und kommt nach dem nächsten Start zurück.
+
+Hat jemand das Symbol inzwischen bewegt, bleibt es, wo es liegt. Ein vom Installer gemerkter Stand gilt höchstens 10 Minuten. Bei automatischer Anordnung und beim Abmelden von Windows verschiebt die App nichts.
 
 ## Herausziehen und zwischen Bubbles verschieben · 1.3.0
 

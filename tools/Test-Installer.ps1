@@ -62,9 +62,10 @@ $held.ReleaseMutex(); $held.Dispose()
     if (!(Test-Path -LiteralPath $ready)) { throw 'Test-App startet nicht.' }
     return $process
 }
+# desktop-icons.json is the one file setup itself adds to the data folder; it has its own check.
 function Tree-Hashes([string]$directory) {
     $result = @{}
-    foreach ($f in @(Get-ChildItem -LiteralPath $directory -File -Recurse)) { $result[$f.FullName.Substring($directory.Length + 1)] = (Get-FileHash -LiteralPath $f.FullName).Hash }
+    foreach ($f in @(Get-ChildItem -LiteralPath $directory -File -Recurse | Where-Object Name -ne 'desktop-icons.json')) { $result[$f.FullName.Substring($directory.Length + 1)] = (Get-FileHash -LiteralPath $f.FullName).Hash }
     return $result
 }
 function Same-Tree($expected, [string]$directory) {
@@ -120,6 +121,9 @@ try {
     Check 'Update mit vorhandenen Gruppen erfolgreich, auch wenn die App läuft' ((Run-Installer $buildInfo.Fixture 'update') -eq 0)
     $updateLog = Get-Content -LiteralPath (Join-Path $root 'update.log') -Raw
     Check 'Laufende App wird über ihre Nachricht sauber beendet' ($fake.WaitForExit(5000) -and $updateLog.Contains('APP_QUIT_CONFIRMED'))
+    $spots = Join-Path $data 'desktop-icons.json'
+    Check 'Symbolplätze werden vor dem Beenden der App gemerkt' ($updateLog.IndexOf('ICON_SPOTS_NOTED') -gt 0 -and $updateLog.IndexOf('ICON_SPOTS_NOTED') -lt $updateLog.IndexOf('APP_QUIT_REQUESTED') -and
+        (!$updateLog.Contains('ICON_SPOTS_NOTED: 0') -or @((Get-Content -LiteralPath $spots -Raw | ConvertFrom-Json).Icons | Where-Object { $_.Path -and $null -ne $_.X }).Count -gt 0))
     $probe = Join-Path $root 'restart-probe.txt'
     for ($i = 0; $i -lt 100 -and !(Test-Path -LiteralPath $probe); $i++) { Start-Sleep -Milliseconds 100 }
     Check 'App wird nach dem Update wieder gestartet' ($updateLog.Contains('APP_RESTARTED') -and (Test-Path -LiteralPath $probe))

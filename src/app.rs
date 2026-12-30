@@ -6,7 +6,8 @@ use crate::core::{AppEntry, BubbleGroup, BubbleState, Fault, Guid, Res};
 use crate::duplicates::{Duplicates, removal_arguments};
 use crate::infra::manager::{At, ShortcutManager};
 use crate::infra::vault::ShortcutVault;
-use crate::infra::{bundle, files, log, store};
+use crate::core::icons::Stray;
+use crate::infra::{bundle, files, icons, log, store};
 use crate::ui::ask::ask;
 use crate::ui::bubble::Bubble;
 use crate::ui::flyout::Flyout;
@@ -859,6 +860,8 @@ impl App {
     /// Legt jede übernommene Verknüpfung zurück auf den Desktop und, solange Explorer läuft, an ihren alten Platz.
     fn park_shortcuts(&self) {
         let state = self.state.borrow().clone();
+        // Viele neue Dateien auf einmal verdrängen andere Symbole. Meldet sich der Nutzer ab, endet Explorer mit.
+        let before = if self.session_ending.get() { None } else { desktop::items() };
         let parked = match self.shortcuts.park(&state, &mut |m| log::write(&m)) {
             Ok(p) => p,
             Err(e) => return log::write(&format!("Desktop shortcuts could not be parked completely: {}", e.message)),
@@ -868,20 +871,78 @@ impl App {
             return; // Explorer endet auch; die gemerkten Plätze bleiben für das nächste Mal.
         }
         let mut wanted: Vec<_> = parked.into_iter().filter_map(|p| p.spot.map(|(x, y)| (p.target, p.path, x, y))).collect();
+        let mut kept = vec![];
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while !wanted.is_empty() && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(150)); // Explorer bemerkt neue Dateien verzögert.
             let spots: Vec<_> = wanted.iter().map(|w| (w.1.clone(), w.2, w.3)).collect();
             let (placed, settled) = desktop::place_icons(&spots);
             let has = |set: &HashSet<String>, path: &str| set.contains(&crate::core::text::upper(path));
-            for w in wanted.iter().filter(|w| has(&placed, &w.1)) {
-                if let Err(e) = self.vault.confirm_placement(&w.0, w.2, w.3) {
-                    log::write(&format!("Desktop spot not kept: {}", e.message));
-                }
-            }
+            kept.extend(wanted.iter().filter(|w| has(&placed, &w.1)).map(|w| (w.0.clone(), w.1.clone())));
             wanted.retain(|w| !has(&settled, &w.1));
         }
+        if let Some(before) = before {
+            self.return_icons(before.into_iter().map(|home| Stray { home, now: None }).collect());
+        }
+        // Erst jetzt steht fest, wo jede Verknüpfung liegt. Bewegt sie später jemand, gilt sein Platz.
+        let live = desktop::items().unwrap_or_default();
+        for (target, path) in kept {
+            let Some(l) = live.iter().find(|l| eq_ic(&l.path, &path)) else { continue };
+            if let Err(e) = self.vault.confirm_placement(&target, l.x, l.y) {
+                log::write(&format!("Desktop spot not kept: {}", e.message));
+            }
+        }
     }
+    /// Beim Beenden: zurückschieben, bis zweimal nacheinander alles liegt; der Rest wartet auf den nächsten Start.
+    fn return_icons(&self, wanted: Vec<Stray>) {
+        let file = combine(&self.data, icons::FILE);
+        let (mut left, mut calm) = (vec![], 0);
+        for _ in 0..10 {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            let Some(now) = desktop::return_icons(&wanted) else { break };
+            left = now;
+            calm = if left.is_empty() { calm + 1 } else { 0 };
+            if calm == 2 {
+                break;
+            }
+        }
+        if left.is_empty() {
+            files::discard(&file);
+        } else if let Err(e) = icons::write(&file, &left) {
+            log::write(&format!("Desktop icon spots not kept: {}", e.message));
+        }
+    }
+    /// Nach dem Start, wenn die Bubbles ihre Verknüpfungen wieder aufgenommen haben: Was noch verdrängt ist, kommt zurück.
+    pub fn return_icons_after_start(&self) {
+        let file = combine(&self.data, icons::FILE);
+        if !files::is_file(&file) {
+            return;
+        }
+        match icons::read(&file) {
+            Ok(list) => return_later(list, 10),
+            Err(e) => {
+                log::write(&format!("Desktop icon spots unreadable: {}", e.message));
+                files::discard(&file);
+            }
+        }
+    }
+}
+/// Explorer nimmt gelöschte Dateien verzögert vom Desktop; bis dahin sind Plätze noch belegt.
+fn return_later(list: Vec<Stray>, tries: u32) {
+    run::after(500., move || {
+        let a = app();
+        if a.exiting() {
+            return;
+        }
+        let left = desktop::return_icons(&list).unwrap_or(list);
+        if tries > 1 && !left.is_empty() {
+            return return_later(left, tries - 1);
+        }
+        if !left.is_empty() {
+            log::write(&format!("Desktop icons still displaced: {}", left.len()));
+        }
+        files::discard(&combine(&a.data, icons::FILE));
+    });
 }
 /// Wartet auf die Bestätigung des Ziels und nimmt den Eintrag erst dann aus der Bubble.
 fn confirm(out: Rc<Outgoing>, tries: u32) {

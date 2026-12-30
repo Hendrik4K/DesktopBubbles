@@ -13,7 +13,7 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 
 **Belege:** S = Selbsttest der laufenden App (263 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kommen darin nicht vor. Wo „P mit echter Maus“ steht, lief eine Testinstanz mit eigenem Datenordner auf dem echten Desktop und wurde mit echten Mausbewegungen, Klicks und Tasten bedient (30.12.2026).
-Vollständig lief er zuletzt mit 26.12.30, alle 263 Prüfungen bestanden. Der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
+Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prüfungen bestanden. Im letzten Bau bestand er 251 von 251; die 12 Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
 
 ## 1. Bubbles auf dem Desktop
 
@@ -50,6 +50,7 @@ Vollständig lief er zuletzt mit 26.12.30, alle 263 Prüfungen bestanden. Der La
 | Immer gleich großer Ordner mit 3 Reihen, gefüllt von oben links; zweite Seite und Punkte erst ab dem zehnten Symbol | △ | T mit 0 bis 19 Einträgen; das Original wächst mit dem Inhalt |
 | Seiten mit Punkten statt Bildlaufleiste: Mausrad, Punkte, Pfeiltasten, Tab über alle Seiten | △ | T mit 31 Einträgen, S mit 93; P mit echter Maus; das Original scrollt |
 | Wischen läuft mit, rastet ein, federt am Ende, startet nichts; senkrecht oder weit hinaus zieht heraus | ✔ | T; Wischen P mit echter Maus; Herausziehen über den Desktop mit echter Maus und Touch ○ |
+| Punkte mittig zwischen der letzten Reihe und dem unteren Rand | △ | T in fünf Größen, mit Bildern |
 | Sortieren über Seitengrenzen: am Rand warten blättert | ✔ | T; P mit echter Maus |
 | Grenze für neue Einträge, Desktop-Original bleibt bei voller Bubble liegen, übervolle und alte Daten laden vollständig | ✔ | T |
 | Seiten bei hohem Kontrast, 150 und 200 % Skalierung und auf kleinen Bildschirmen | ✔ | T mit vorgegebenen Werten und Bildern; auf einem echten Bildschirm dieser Art ○ |
@@ -90,6 +91,7 @@ Vollständig lief er zuletzt mit 26.12.30, alle 263 Prüfungen bestanden. Der La
 | Fortsetzen nach Abbruch mitten in der Übernahme | ✔ | T |
 | Rückgabe auf den Desktop, nie überschreiben | ✔ | T, S |
 | Beim Beenden zurücklegen, beim Start wieder abholen, Position merken | ✔ | T; P: am echten Desktop, ausgelöst durch den Installer |
+| Andere Desktop-Symbole behalten beim Beenden und beim Update ihren Platz | ○ | Reihenfolge der Züge und Merkdatei T; echtes Update P: 34 von 34 Symbolen am selben Platz. Dabei verschob Explorer keines, das Zurückschieben selbst ist deshalb am echten Desktop ungeprüft; im Original nicht vorhanden △ |
 | Neu angelegte Verknüpfungen von Updates wieder einsammeln | ✔ | S |
 | Doppelte vom öffentlichen Desktop entfernen | ○ | Löschbefehl geprüft (T), auch mit Sonderzeichen im Namen; die Adminabfrage selbst nicht |
 | Kopiermodus (Original bleibt liegen) | ✔ | T |

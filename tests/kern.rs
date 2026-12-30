@@ -4,6 +4,7 @@ use common::*;
 use desktopbubbles::core::color::ColorValue;
 use desktopbubbles::core::cpu::CpuSeries;
 use desktopbubbles::core::geometry::{self, PixelRect};
+use desktopbubbles::core::icons::{self, Spot, Stray};
 use desktopbubbles::core::model::*;
 use desktopbubbles::core::{Spring, pages};
 use desktopbubbles::core::targets::{self, APPS_PREFIX};
@@ -608,4 +609,48 @@ fn doppelte_mit_anfuehrungszeichen_im_namen_loeschen() {
     let left: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
     assert!(done.status.success() && left == ["Bleibt.lnk"], "{left:?} {}", String::from_utf8_lossy(&done.stderr));
     std::fs::remove_dir_all(&dir).unwrap();
+}
+#[test]
+fn verdraengte_symbole_kommen_zurueck() {
+    let spot = |p: &str, x: i32, y: i32| Spot { path: p.into(), x, y };
+    let home = |p: &str, x: i32, y: i32| Stray { home: spot(p, x, y), now: None };
+    let cell = (116, 102);
+    let run = |wanted: &[Stray], live: &[Spot]| icons::moves(wanted, live, cell);
+    // Eine ganze Spalte ist nachgerutscht: Von oben nach unten wird jeweils der nächste Platz frei.
+    let wanted = [home("A", 32, 410), home("B", 32, 308), home("C", 32, 2), home("D", 32, 512)];
+    let live = [spot("a", 32, 512), spot("B", 32, 410), spot("C", 32, 2), spot("D", 32, 614)];
+    assert_eq!(run(&wanted, &live), [spot("B", 32, 308), spot("A", 32, 410), spot("D", 32, 512)]);
+    // Liegt noch etwas Fremdes auf dem Platz, wartet das Symbol, statt es zu verdrängen.
+    let mut busy = live.to_vec();
+    busy.push(spot("Geparkt", 40, 300));
+    assert!(run(&wanted, &busy).is_empty() && icons::strays(&wanted, &busy).len() == 3);
+    // Vertauscht: Eines macht den Anfang, danach ist der andere Platz frei.
+    let swapped = [spot("A", 32, 308), spot("B", 32, 410)];
+    assert_eq!(run(&wanted[..2], &swapped), [spot("A", 32, 410), spot("B", 32, 308)]);
+    // Frei angeordnete Symbole, die sich schon vorher überlappten, stören einander nicht.
+    let close = [home("A", 0, 0), home("B", 20, 20)];
+    assert_eq!(run(&close, &[spot("A", 0, 0), spot("B", 300, 0)]), [spot("B", 20, 20)]);
+    // Alles richtig oder verschwunden: nichts zu tun
+    assert!(run(&wanted, &[spot("A", 32, 410)]).is_empty() && run(&wanted, &[]).is_empty());
+    // Vom Nutzer inzwischen bewegt: bleibt liegen
+    let seen = Stray { now: Some((32, 512)), ..home("A", 32, 410) };
+    assert!(run(std::slice::from_ref(&seen), &[spot("A", 700, 2)]).is_empty());
+    assert_eq!(run(&[seen], &[spot("A", 32, 512)]), [spot("A", 32, 410)]);
+}
+#[test]
+fn gemerkte_symbolplaetze_in_datei() {
+    let f = Temp::new();
+    let path = f.path("desktop-icons.json");
+    let list = vec![
+        Stray { home: Spot { path: "C:\\Test\\Übersicht \"1\".lnk".into(), x: -1200, y: 2 }, now: Some((5, -6)) },
+        Stray { home: Spot { path: "::{645FF040-5081-101B-9F08-00AA002F954E}".into(), x: 3, y: 4 }, now: None },
+    ];
+    desktopbubbles::infra::icons::write(&path, &list).unwrap();
+    assert_eq!(desktopbubbles::infra::icons::read(&path).unwrap(), list);
+    // Ein alter Stand des Installers gilt nicht mehr: Bis dahin kann der Nutzer umgeräumt haben.
+    let old = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    std::fs::File::options().write(true).open(&path).unwrap().set_modified(old).unwrap();
+    assert_eq!(desktopbubbles::infra::icons::read(&path).unwrap(), list[..1]);
+    std::fs::write(&path, "{\"Version\":2}").unwrap();
+    assert!(desktopbubbles::infra::icons::read(&path).is_err());
 }

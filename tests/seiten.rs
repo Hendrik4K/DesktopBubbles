@@ -345,6 +345,26 @@ fn seiten_wischen_und_schliessen() {
     at(&f, WM_LBUTTONUP, (12., 200.));
     assert!(!f.sorting.get() && !f.folding());
 
+    // Halten beginnt das Sortieren. Die Punkte ragen in den Rand der untersten Kachel; dort abgelegt zählt sie.
+    f.turn(0, 0.);
+    still(&f);
+    let was = order();
+    let (from, dot) = (f.tile_rect(0).center(), f.dot(1));
+    sys::pretend_foreground(Some(f.hwnd())); // Halten zählt nur im aktiven Ordner.
+    send(&f, WM_ACTIVATE, 1);
+    at(&f, WM_LBUTTONDOWN, from);
+    assert!(!f.sorting.get() && until(900., || f.sorting.get()) && f.picked.get() == Some(0), "Halten greift das Symbol");
+    at(&f, WM_MOUSEMOVE, (from.0 + 30., from.1 + 60.));
+    at(&f, WM_MOUSEMOVE, (dot.x, dot.y - 3.));
+    at(&f, WM_LBUTTONUP, (dot.x, dot.y - 3.));
+    let mut want = was.clone();
+    want.swap(0, 7);
+    assert_eq!(order(), want, "Auf den Punkten abgelegt, tauscht das Symbol mit der Kachel darunter");
+    assert!(f.sorting.get() && f.page.get() == 0);
+    key(&f, VK_ESCAPE);
+    assert!(!f.sorting.get() && !f.folding(), "Esc beendet zuerst das Sortieren");
+    sys::pretend_foreground(None);
+
     // Neue Einträge zeigen sich gleich; wird es weniger, bleibt keine leere Seite stehen.
     f.turn(0, 0.);
     still(&f);
@@ -434,6 +454,8 @@ fn seiten_wischen_und_schliessen() {
         let (b, last) = (f.bounds(), f.dot(pages - 1));
         assert!(b.width <= w && b.height <= h, "Der Ordner passt auf den Bildschirm: {k} {w}×{h}");
         assert!(f.dot(0).x > 0. && last.x < l.width && last.y < l.height, "Alle Punkte liegen im Glas");
+        let lowest = (0..31).filter(|i| f.page_of(*i) == 0).map(|i| f.icon_rect(i).bottom()).fold(0., f64::max);
+        assert!((last.y - (lowest + l.height) / 2.).abs() < 1., "Die Punkte stehen mittig zwischen Symbolen und Rand: {k} {w}×{h}");
         for page in 0..pages {
             f.turn(page, 0.);
             let here = (0..31).filter(|i| f.page_of(*i) == page);

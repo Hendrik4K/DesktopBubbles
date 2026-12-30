@@ -40,6 +40,7 @@ Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniatur
 - Erst eigene Kopie und gespeicherter Verweis, dann Inhaltsprüfung, dann das Original entfernen. Oberflächen löschen keine Desktop-Dateien selbst. [Verknüpfungen](SHORTCUTS.md)
 - `groups.json` hat Schema 6. Unbekannte Versionen ablehnen, Umstellungen mit Testdaten prüfen, Sicherungen erhalten.
 - Die Glasfläche geschlossener Bubbles kommt aus dem Desktopbild in `src/win/backdrop.rs`. Wer etwas ergänzt, das den Desktop verändert, ruft `App::desktop_changed` auf.
+- Wer Dateien auf den Desktop legt, sorgt dafür, dass andere Symbole ihren Platz behalten (`App::park_shortcuts`). Vor und nach dem Einspielen alle Symbolplätze vergleichen.
 - Kein dauernd laufender Timer, keine Hooks, keine Eingriffe in den Explorer, nichts dauerhaft im Vordergrund.
 - Der offene Ordner schließt beim Klick daneben über `WM_ACTIVATE`. Verweigert Windows ihm den Vordergrund, kommt diese Meldung nie. Nur dann und nur solange er offen ist, lässt er sich Mausknöpfe über Raw Input melden (`src/win/mouse.rs`).
 - Seitenaufteilung, Grenze und die Regel für Wischen gegen Herausziehen stehen in `src/core/pages.rs`. Die Grenze gilt nur für neue Einträge und wird geprüft, bevor eine Verknüpfung kopiert oder entfernt wird. Gezeigt wird immer alles.

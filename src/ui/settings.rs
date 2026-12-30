@@ -1398,7 +1398,7 @@ impl Settings {
                 let tint = if s.frosted() { WHITE } else { Rgba::parse(&s.color(g.as_ref())) };
                 let ground = look().surface.mix(tint, s.folder_opacity());
                 let bright = 0.299 * ground.r as f64 + 0.587 * ground.g as f64 + 0.114 * ground.b as f64 > 145.;
-                u.c.moved(r.x, r.y, || u.c.scaled(k, k, 0., 0., || super::flyout::draw_dots(u.c, f.width, f.height, radius, pages::count(list.len(), per_page), 0., bright)));
+                u.c.moved(r.x, r.y, || u.c.scaled(k, k, 0., 0., || super::flyout::draw_dots(u.c, f.width, f.height, radius, super::flyout::foot(s.tile_size, icon), pages::count(list.len(), per_page), 0., bright)));
             });
             content
         });
