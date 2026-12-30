@@ -13,8 +13,7 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 
 **Belege:** S = Selbsttest der laufenden App (`--smoke-test`), V = seine Verwaltungsteile auf einem unsichtbaren Desktop (`tests/verwaltung.rs`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kommen darin nicht vor. Wo „P mit echter Maus“ steht, lief eine Testinstanz mit eigenem Datenordner auf dem echten Desktop und wurde mit echten Mausbewegungen, Klicks und Tasten bedient (30.12.2026).
-**Das neue Einstellungsfenster mit der Kette ist bisher nur mit T und V geprüft.** Der volle Selbsttest ist darauf umgestellt, lief damit aber noch nicht; das betrifft auch die Prüfungen über die Windows-Schnittstelle für Bildschirmleser. Mit echter Maus ist das Fenster ebenfalls noch ungeprüft.
-Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prüfungen bestanden. Im letzten Bau bestand er 251 von 251; die 12 Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
+Zuletzt lief er vollständig mit dem neuen Einstellungsfenster (30.12.2026): 240 von 240 Prüfungen bestanden. Die Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab; mit einem früheren Bau von 26.12.30 bestanden sie. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Mit echter Maus ist das neue Einstellungsfenster noch ungeprüft; der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
 
 ## 1. Bubbles auf dem Desktop
 
@@ -142,7 +141,7 @@ Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prü
 
 | Funktion | Stand | Beleg / Anmerkung |
 |---|---|---|
-| Verwaltung: Namen, Hinweise, Werte, Reihenfolge | ○ | alle Elemente haben Namen; mit dem neuen Fenster noch nicht über die Windows-Schnittstelle geprüft |
+| Verwaltung: Namen, Hinweise, Werte, Reihenfolge | ✔ | S über die Windows-Schnittstelle |
 | Farbauswahl, Eingabefenster, Menüs, Infobereich-Menü, Miniatur, offener Ordner | ✔ | S über die Windows-Schnittstelle; Namen aus dem Quelltext des Originals |
 | Bedienen: drücken, einstellen, auswählen, aufklappen, Text setzen | ✔ | S |
 | Meldung, wenn die Auswahl wandert | ✔ | P: gleiche Meldungen wie im Original |
