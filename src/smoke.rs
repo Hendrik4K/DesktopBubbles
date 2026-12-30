@@ -198,6 +198,7 @@ pub fn run(appearance_only: bool) -> Res<()> {
     colors(&r, &a)?;
     general(&r, &a)?;
     chain(&r, &a)?;
+    row(&r, &a)?;
     modes(&r, &a)?;
     linking(&r, &a)?;
     glass_choice(&r, &a)?;
@@ -235,6 +236,7 @@ pub fn management() -> Res<Vec<String>> {
     colors(&r, &a)?;
     general(&r, &a)?;
     chain(&r, &a)?;
+    row(&r, &a)?;
     modes(&r, &a)?;
     linking(&r, &a)?;
     glass_choice(&r, &a)?;
@@ -647,6 +649,153 @@ fn chain(r: &Report, a: &App) -> Res<()> {
     a.apply_appearance();
     w.select_scope(Scope::Bubble);
     run::wait(400.);
+    Ok(())
+}
+/// Leiste am unteren Rand: Auswahl, Stift, Umbenennen, Ziehen; dazu der ruhige Wechsel der Reiter
+fn row(r: &Report, a: &App) -> Res<()> {
+    let w = window();
+    let (h, kit) = (w.hwnd(), w.kit().clone());
+    let old = a.state.borrow().clone();
+    let screen = |x: f64, y: f64| {
+        let (b, k) = (sys::bounds(h), kit.scale());
+        (b.x + x * k, b.y + y * k)
+    };
+    let point = |message: u32, x: f64, y: f64| {
+        let (x, y) = screen(x, y);
+        mouse(h, message, x, y);
+    };
+    let click = |id: Id| {
+        let (x, y) = at(id).center();
+        for m in [WM_MOUSEMOVE, WM_LBUTTONDOWN, WM_LBUTTONUP] {
+            point(m, x, y);
+        }
+        run::wait(60.);
+    };
+    let write = |text: &str| {
+        for c in text.chars() {
+            unsafe {
+                SendMessageW(h, WM_CHAR, Some(WPARAM(c as usize)), Some(LPARAM(0)));
+            }
+        }
+    };
+    let name = |i: usize| a.state.borrow().groups[i].name.clone();
+    sys::pretend_cursor(Some((-30000, -30000)));
+
+    // Bubble → Ordner: Karten, die beide haben, dürfen in keinem Bild anders aussehen als am Ende.
+    set(|s| s.folder_style = None);
+    w.select_scope(Scope::Bubble);
+    run::wait(700.);
+    let look_at = || {
+        kit.paint();
+        let (p, k, area) = (kit.pixels().unwrap(), kit.scale(), w.pane());
+        let (from, to) = ((area.y * k) as usize * p.width * 4, (area.bottom() * k) as usize * p.width * 4);
+        p.data[from..to.min(p.data.len())].to_vec()
+    };
+    let mut frames = vec![];
+    w.select_scope(Scope::Folder);
+    for _ in 0..12 {
+        frames.push(look_at());
+        run::wait(25.);
+    }
+    run::wait(300.);
+    let end = look_at();
+    let apart = frames.iter().filter(|f| **f != end).count();
+    r.check("Wechsel von Bubble zu Ordner zeigt die Regler sofort und ohne Zucken", apart == 0, format!("{apart} von {} Bildern weichen ab", frames.len()));
+    w.select_scope(Scope::Bubble);
+    run::wait(400.);
+
+    // Stift: nur unter der Maus, nicht schon durch die Auswahl
+    let pen: Id = ("stift", 1);
+    kit.press(("gruppe", 1));
+    run::wait(300.);
+    let hidden = kit.place(pen).is_none();
+    let (x, y) = at(("gruppe", 1)).center();
+    point(WM_MOUSEMOVE, x, y);
+    run::wait(300.);
+    shot("strip-pen.png")?;
+    r.check("Der Stift erscheint rechts vom Namen, sobald die Maus über der Bubble steht", hidden && kit.place(pen).is_some_and(|p| p.x > x && p.right() <= at(("gruppe", 1)).right()), "");
+    let before = name(1);
+    click(pen);
+    let open = kit.focus() == Some(settings::NAME);
+    write("Büro  ");
+    kit.paint();
+    shot("strip-rename.png")?;
+    key(h, VK_RETURN);
+    run::wait(200.);
+    r.check("Stift und Enter benennen die Bubble in der Leiste um", open && name(1) == "Büro" && kit.focus() == Some(("gruppe", 1)) && kit.place(settings::NAME).is_none(), name(1));
+    key(h, VK_F2);
+    run::wait(60.);
+    let open = kit.focus() == Some(settings::NAME);
+    write("Falsch");
+    key(h, VK_ESCAPE);
+    run::wait(100.);
+    r.check("F2 öffnet das Umbenennen, Esc verwirft es und lässt das Fenster offen", open && name(1) == "Büro" && a.settings().is_some(), name(1));
+    w.begin_naming(old.groups[1].id);
+    kit.paint();
+    key(h, VK_DELETE);
+    key(h, VK_RETURN);
+    run::wait(60.);
+    r.check("Ein leerer Name ändert nichts", name(1) == "Büro", name(1));
+    w.begin_naming(old.groups[1].id);
+    kit.paint();
+    write(&before);
+    click(("gruppe", 0));
+    run::wait(200.);
+    r.check("Ein Klick daneben übernimmt den Namen und wählt die andere Bubble", name(1) == before && w.selected.get() == Some(old.groups[0].id), name(1));
+
+    // Ziehen mit vielen Bubbles
+    for i in 0..10 {
+        a.state.borrow_mut().groups.push(BubbleGroup { id: Guid::new(), name: format!("Bubble {}", i + 3), ..Default::default() });
+    }
+    w.refresh_groups();
+    run::wait(300.);
+    let first = w.selected.get();
+    let from = at(("gruppe", 4)).center();
+    point(WM_MOUSEMOVE, from.0, from.1);
+    point(WM_LBUTTONDOWN, from.0, from.1);
+    for i in 1..=10 {
+        point(WM_MOUSEMOVE, from.0 - 25. * i as f64, from.1);
+        run::wait(8.);
+    }
+    let held = w.slid();
+    kit.paint();
+    shot("strip-drag.png")?;
+    point(WM_LBUTTONUP, from.0 - 250., from.1);
+    r.check("Die Leiste folgt der gedrückten Maus genau", near(held, 250., 0.5), held);
+    run::wait(700.);
+    r.check("Mit Schwung läuft sie weiter, und das Ziehen wählt nichts aus", w.slid() > held + 5. && w.selected.get() == first, w.slid());
+    let rest = w.slid();
+    run::wait(100.);
+    r.check("Danach steht sie still", w.slid() == rest, "");
+    let i = (0..12).find(|i| at(("gruppe", *i)).x > 200.).unwrap_or(0);
+    let id = a.state.borrow().groups[i].id;
+    click(("gruppe", i));
+    r.check("Ein einfacher Klick wählt danach wieder aus", w.selected.get() == Some(id), i);
+    // Am Ende ist Schluss.
+    let from = at(("gruppe", i)).center();
+    point(WM_LBUTTONDOWN, from.0, from.1);
+    point(WM_MOUSEMOVE, from.0 + 4000., from.1);
+    let start = w.slid();
+    point(WM_MOUSEMOVE, from.0 - 4000., from.1);
+    let stop = w.slid();
+    point(WM_LBUTTONUP, from.0 - 4000., from.1);
+    run::wait(500.);
+    r.check("Die Leiste endet an der ersten und letzten Bubble", start == 0. && stop > 0. && w.slid() == stop, format!("{start} {stop}"));
+    sys::pretend_cursor(Some((-30000, -30000)));
+    kit.invalidate_all();
+    run::wait(400.);
+    shot("strip-many.png")?;
+    set(|s| s.theme = "Dark".into());
+    a.apply_settings();
+    run::wait(500.);
+    shot("strip-dark.png")?;
+    r.check("Ohne Maus verdecken keine Pfeile die weichen Ränder", kit.place(("leiste", 0)).is_none() && kit.place(("leiste", 1)).is_none(), "");
+    sys::pretend_cursor(None);
+    *a.state.borrow_mut() = old;
+    a.apply_settings();
+    a.changed(true);
+    w.refresh_groups();
+    run::wait(500.);
     Ok(())
 }
 fn surface(hex: &str) -> bool {

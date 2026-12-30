@@ -309,8 +309,11 @@ impl Kit {
         }
         self.invalidate(section);
     }
+    /// Wieder von oben. Die Inhaltshöhe bleibt, damit die weichen Ränder schon im ersten Bild stimmen.
     pub fn reset_scroll(&self, id: Id) {
-        self.scrolls.borrow_mut().remove(&id);
+        if let Some(s) = self.scrolls.borrow_mut().get_mut(&id) {
+            *s = Scroll { content: s.content, ..Default::default() };
+        }
     }
     fn glide(self: &Rc<Self>, dt: f64, owner: &Rc<dyn Owner>) -> bool {
         let mut moved = vec![];
@@ -1122,7 +1125,12 @@ pub struct FieldLook {
     pub fill: Rgba,
     pub line: Rgba,
     pub ink: Rgba,
+    /// Rand unter der Maus und mit Eingabefokus
+    pub glow: (Rgba, Rgba),
+    pub radius: f64,
 }
+/// Ränder wie bei Textfeldern von Windows
+pub const GLOW: (Rgba, Rgba) = (Rgba::argb(0xFF7EB4EA), Rgba::argb(0xFF569DE5));
 impl Field {
     pub fn new(text: &str, limit: usize) -> Rc<Self> {
         let f = Rc::new(Self { limit, ..Default::default() });
@@ -1277,8 +1285,8 @@ impl Field {
     }
     pub fn draw(self: &Rc<Self>, u: &Ui, id: Id, r: Rect, l: &FieldLook, hint: &str, changed: impl Fn() + 'static) {
         let focused = u.live && u.k.focus.get() == Some(id) && unsafe { GetFocus() } == u.k.window.get();
-        let line = if focused { Rgba::argb(0xFF569DE5) } else if u.over(id) { Rgba::argb(0xFF7EB4EA) } else { l.line };
-        u.c.border(r, 0., 1., &l.fill.into(), &line.into());
+        let line = if focused { l.glow.1 } else if u.over(id) { l.glow.0 } else { l.line };
+        u.c.border(r, l.radius, 1., &l.fill.into(), &line.into());
         let inner = Rect::new(r.x + 3. + l.pad.0, r.y + 1. + l.pad.1, r.width - 6. - 2. * l.pad.0, r.height - 2. - 2. * l.pad.1);
         let t = u.measure(&self.get(), l.font);
         let caret = t.caret(self.units(self.caret.get())).0;

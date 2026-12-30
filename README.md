@@ -101,7 +101,7 @@ The app speaks German and English: switch with the language toggle in the settin
 | Find a bubble | In the settings, right-click the bubble in the strip at the bottom → Find on desktop |
 | Change the look | In the settings, click bubble, folder or window in the preview; its controls are below |
 | Set bubble and folder together | Click the chain between them; another click separates them |
-| Keyboard | Tab / Shift+Tab and up / down select, left / right turn the page (with one page: select), Enter / Space starts; Ctrl+N creates a bubble |
+| Keyboard | Tab / Shift+Tab and up / down select, left / right turn the page (with one page: select), Enter / Space starts; Ctrl+N creates a bubble, F2 renames the one selected in the strip at the bottom |
 
 Personal desktop shortcuts are first copied and verified, then the app removes the original from the desktop. To only copy, turn off **Settings → Startup & desktop → Remove desktop originals after adopting them**. Programs, files and folders are never moved. When returning an item, the new shortcut appears on the desktop first, only then does the entry disappear. Details: [Shortcuts and returning them](docs/SHORTCUTS.md) (German).
 

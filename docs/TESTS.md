@@ -13,7 +13,7 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 
 **Belege:** S = Selbsttest der laufenden App (`--smoke-test`), V = seine Verwaltungsteile auf einem unsichtbaren Desktop (`tests/verwaltung.rs`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kommen darin nicht vor. Wo „P mit echter Maus“ steht, lief eine Testinstanz mit eigenem Datenordner auf dem echten Desktop und wurde mit echten Mausbewegungen, Klicks und Tasten bedient (30.12.2026).
-Zuletzt lief er vollständig mit dem neuen Einstellungsfenster (30.12.2026): 240 von 240 Prüfungen bestanden. Die Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab; mit einem früheren Bau von 26.12.30 bestanden sie. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Mit echter Maus ist das neue Einstellungsfenster noch ungeprüft; der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
+Zuletzt lief er vollständig mit dem neuen Einstellungsfenster (30.12.2026): 240 von 240 Prüfungen bestanden. Die Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab; mit einem früheren Bau von 26.12.30 bestanden sie. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Danach dazugekommen und nur mit V geprüft: ruhiger Wechsel der Reiter, Ziehen der Bubble-Leiste und Umbenennen mit dem Stift. Mit echter Maus ist das neue Einstellungsfenster noch ungeprüft; der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
 
 ## 1. Bubbles auf dem Desktop
 
@@ -101,6 +101,8 @@ Zuletzt lief er vollständig mit dem neuen Einstellungsfenster (30.12.2026): 240
 | Funktion | Stand | Beleg / Anmerkung |
 |---|---|---|
 | Bubble-Leiste, Neu, Umbenennen, Entfernen, Reiter | ✔ | V; anderer Aufbau als im Original △ |
+| Bubble-Leiste ziehen, Stift und F2 zum Umbenennen in der Leiste | ✔ | V; im Original nicht vorhanden △ |
+| Wechsel zwischen Bubble, Ordner und Fenster ohne Zucken der Regler | ✔ | V (Bildvergleich jedes Bildes mit dem Endbild) |
 | Bubble, Ordner und Fenster live auf dem eigenen Hintergrundbild | ✔ | V; P: echtes Hintergrundbild über Windows geholt. Diashow, einfarbiger Hintergrund und Bild über mehrere Bildschirme ○; im Original nicht vorhanden △ |
 | Bubble und Ordner verbinden und trennen | ✔ | T, V; im Original nicht vorhanden △ |
 | Strg+N legt eine Bubble an | ✔ | S |

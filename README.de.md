@@ -99,7 +99,7 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 | Bubble wiederfinden | In den Einstellungen Rechtsklick auf die Bubble in der unteren Leiste → Auf dem Desktop finden |
 | Aussehen ändern | In den Einstellungen Bubble, Ordner oder Fenster in der Vorschau anklicken; die Regler stehen darunter |
 | Bubble und Ordner gleich einstellen | Kette zwischen beiden anklicken; noch ein Klick trennt sie |
-| Tastatur | Tab / Umschalt+Tab und Pfeile hoch / runter wählen, Pfeile links / rechts blättern (bei einer Seite: wählen), Enter / Leertaste startet; Strg+N legt eine Bubble an |
+| Tastatur | Tab / Umschalt+Tab und Pfeile hoch / runter wählen, Pfeile links / rechts blättern (bei einer Seite: wählen), Enter / Leertaste startet; Strg+N legt eine Bubble an, F2 benennt die ausgewählte in der unteren Leiste um |
 
 Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfernt die App das Original vom Desktop. Wer nur kopieren will, schaltet **Einstellungen → Start & Desktop → Desktop-Originale nach Übernahme entfernen** aus. Programme, Dateien und Ordner werden nie verschoben. Beim Zurücklegen entsteht zuerst die neue Verknüpfung auf dem Desktop, erst dann verschwindet der Eintrag. Details: [Verknüpfungen und Rückgabe](docs/SHORTCUTS.md).
 

@@ -1,6 +1,6 @@
 //! Farbwahl: Farbkreis, Sättigung, Helligkeit, Deckkraft, HEX-Feld und Pipette.
 use crate::win::access::Role;
-use super::kit::{Event, Field, FieldLook, Id, Ui};
+use super::kit::{Event, Field, FieldLook, GLOW, Id, Ui};
 use super::look::{look, rim};
 use crate::core::color::ColorValue;
 use crate::core::loc::t;
@@ -130,7 +130,7 @@ impl ColorPanel {
         y += u.text("HEX", SMALL, x, y, l.ink) + 4.;
         let fill = Rgba::parse(&self.hex.borrow());
         let light = (0.2126 * fill.r as f64 + 0.7152 * fill.g as f64 + 0.0722 * fill.b as f64) / 255. > 0.55;
-        let style = FieldLook { font: Font::bold(13.), pad: (8., 6.), fill, line: fill, ink: if light { BLACK } else { WHITE } };
+        let style = FieldLook { font: Font::bold(13.), pad: (8., 6.), fill, line: fill, ink: if light { BLACK } else { WHITE }, glow: GLOW, radius: 0. };
         let hint = if self.valid() { t("HEX-Farbe", "HEX color") } else { t("Bitte sechs Hex-Ziffern eingeben, zum Beispiel #7B6BFF.", "Enter six hex digits, for example #7B6BFF.") };
         let me = self.clone();
         self.field.draw(u, HEX, Rect::new(x, y, w - 80., 34.), &style, &hint, move || me.from_field());

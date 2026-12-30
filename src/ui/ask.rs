@@ -1,5 +1,5 @@
 //! Kleine Eingabefrage (Name, Webadresse) im üblichen Fensterrahmen.
-use super::kit::{Field, FieldLook, Kit, Owner, Skin, Ui};
+use super::kit::{Field, FieldLook, GLOW, Kit, Owner, Skin, Ui};
 use super::look::look;
 use crate::core::loc::t;
 use crate::win::access::Source;
@@ -32,7 +32,7 @@ impl Ask {
 }
 fn style() -> FieldLook {
     let l = look();
-    FieldLook { font: Font::ui(12.), pad: (10., 8.), fill: l.control, line: l.line, ink: l.ink }
+    FieldLook { font: Font::ui(12.), pad: (10., 8.), fill: l.control, line: l.line, ink: l.ink, glow: GLOW, radius: 0. }
 }
 /// Breite eines Standardknopfes
 pub fn button_width(u: &Ui, label: &str) -> f64 {

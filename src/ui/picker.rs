@@ -1,7 +1,7 @@
 //! Auswahl aus den installierten Apps, mit Suche.
 use super::ask::{button_width, frame, modal};
 use crate::win::access::{Role, Source};
-use super::kit::{Event, Field, FieldLook, Kit, Owner, Skin, Ui};
+use super::kit::{Event, Field, FieldLook, GLOW, Kit, Owner, Skin, Ui};
 use super::look::look;
 use crate::core::AppEntry;
 use crate::core::loc::t;
@@ -72,7 +72,7 @@ impl Owner for Picker {
         let l = look();
         let mut y = 24.;
         y += u.text(&t("Apps auf diesem PC", "Apps on this PC"), Font::bold(24.), 24., y, l.ink) + 16.;
-        let s = FieldLook { font: Font::ui(12.), pad: (10., 8.), fill: l.control, line: l.line, ink: l.ink };
+        let s = FieldLook { font: Font::ui(12.), pad: (10., 8.), fill: l.control, line: l.line, ink: l.ink, glow: GLOW, radius: 0. };
         let fh = Field::height(u, &s);
         let me = self.clone();
         self.search.draw(u, SEARCH, Rect::new(24., y, w - 48., fh), &s, &t("App-Namen suchen", "Search app names"), move || me.filter());

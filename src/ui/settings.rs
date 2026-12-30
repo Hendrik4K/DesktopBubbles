@@ -2,7 +2,7 @@
 //! Regler des ausgewählten Teils, ganz unten alle Bubbles.
 use super::bubble::{Grid, Icons, actions, draw_grid};
 use super::color::{self, ColorPanel};
-use super::kit::{Event, Id, Kit, Owner, Skin, Ui};
+use super::kit::{Event, Field, FieldLook, Id, Kit, Owner, Skin, Ui};
 use super::look::{self, Tween, look, now};
 use super::menu;
 use super::meter::Meter;
@@ -78,6 +78,8 @@ pub const LANGUAGE: Id = ("sprache", 0);
 /// Schritte für „Zusätzliche Seiten im Ordner“
 pub const EXTRA: &str = "seiten";
 pub const NEW_BUTTON: Id = ("neu", 0);
+/// Eingabefeld für den Namen einer Bubble in der Leiste
+pub const NAME: Id = ("name", 0);
 const BAR: Id = ("rollbalken", 0);
 const FADE: Id = ("wechsel", 0);
 const ICONS: Id = ("symbole", 0);
@@ -87,6 +89,8 @@ const TITLE_HEIGHT: f64 = 44.;
 const TABS_HEIGHT: f64 = 46.;
 const STRIP_HEIGHT: f64 = 97.;
 const MARGIN: f64 = 14.;
+/// Breite einer Bubble in der Leiste, mit Platz für den Stift neben dem Namen
+const ITEM: f64 = 112.;
 /// Zeilen der Karten: Regler und alles andere
 const TALL: f64 = 62.;
 const FLAT: f64 = 52.;
@@ -110,13 +114,33 @@ pub struct Settings {
     tight: Cell<(Tween, f64)>,
     /// Versatz der Bubble-Leiste und sein Ziel
     slide: Cell<(f64, f64)>,
+    pull: Cell<Option<Pull>>,
+    /// Bubble, deren Name gerade in der Leiste bearbeitet wird
+    naming: RefCell<Option<(Guid, Rc<Field>)>>,
     shown_focus: Cell<Option<Id>>,
     grab: Cell<Option<(f64, f64)>>,
     startup: Cell<(bool, bool)>,
     acrylic: Cell<bool>,
+    /// Womit der Hintergrund zuletzt eingestellt wurde: Milchglas, dunkel
+    dressed: Cell<Option<(bool, bool)>>,
     frame: Cell<f64>,
     shown: Cell<bool>,
     closed: Cell<bool>,
+}
+/// Die Leiste wird mit gedrückter Maus gezogen.
+#[derive(Clone, Copy)]
+struct Pull {
+    x: f64,
+    from: f64,
+    /// Letzte Stelle und Zeit, daraus das Tempo beim Loslassen
+    last: (f64, f64),
+    speed: f64,
+    moved: bool,
+}
+/// Farbe der Auswahl in der Leiste, lesbar auf hellem wie dunklem Glas
+fn mark() -> Rgba {
+    let l = look();
+    if l.contrast { l.accent } else { Rgba::argb(if l.ink.g > 128 { 0xFFFFA040 } else { 0xFFBF5600 }) }
 }
 fn stored() -> BubbleSettings {
     app().state.borrow().settings.clone()
@@ -207,10 +231,13 @@ impl Settings {
             open: Cell::new((Tween::still(1.), 1.)),
             tight: Cell::new((Tween::still(0.), 0.)),
             slide: Cell::default(),
+            pull: Cell::new(None),
+            naming: RefCell::default(),
             shown_focus: Cell::new(None),
             grab: Cell::new(None),
             startup: Cell::default(),
             acrylic: Cell::new(false),
+            dressed: Cell::new(None),
             frame: Cell::new(now()),
             shown: Cell::new(false),
             closed: Cell::new(false),
@@ -270,6 +297,10 @@ impl Settings {
     fn backdrop(&self) {
         let h = self.hwnd();
         let wanted = stored().blur && !sys::high_contrast();
+        // Nur bei einer Änderung, sonst zuckt der Hintergrund bei jedem Wechsel des Reiters.
+        if self.dressed.replace(Some((wanted, look().dark))) == Some((wanted, look().dark)) {
+            return;
+        }
         unsafe {
             let left = if wanted { -1 } else { 0 };
             let _ = DwmExtendFrameIntoClientArea(h, &MARGINS { cxLeftWidth: left, ..Default::default() });
@@ -293,6 +324,7 @@ impl Settings {
         });
     }
     pub fn close(self: &Rc<Self>) {
+        self.end_naming(true);
         if self.closed.replace(true) {
             return;
         }
@@ -417,7 +449,7 @@ impl Settings {
         let (w, h) = self.kit.size();
         let count = app().state.borrow().groups.len() as f64;
         let wide = w - 2. * MARGIN;
-        let item = (wide / (count + 1.)).clamp(66., 86.);
+        let item = ITEM;
         let view = Rect::new(MARGIN, h - STRIP_HEIGHT + 8., (count * item).min(wide - item), 81.);
         Strip { view, item, room: (count * item - view.width).max(0.), new: Rect::new(view.right(), view.y, item, view.height) }
     }
@@ -458,13 +490,25 @@ impl Settings {
     }
     pub fn select_scope(self: &Rc<Self>, scope: Scope) {
         self.cancel_colors();
-        if self.scope.replace(scope) == scope {
+        let old = self.page_id();
+        let before = self.scope.replace(scope);
+        if before == scope {
             return self.refresh_page();
         }
+        self.kit.reset_scroll(old);
         self.kit.reset_scroll(self.page_id());
+        // Bubble und Ordner teilen sich diese Auswahl; sie soll nicht von der alten Seite herübergleiten.
+        for i in 0..4 {
+            for slot in ["x", "breite", "sheen"] {
+                self.kit.forget((GLASS, i), slot);
+            }
+        }
         self.aim(&self.open, scope.staged() as i32 as f64);
         self.refresh_page();
-        self.appear(FADE);
+        // Bubble, Ordner und Fenster haben fast dieselben Karten: Sie bleiben ruhig stehen, nur die Werte wechseln.
+        if !(scope.staged() && before.staged()) {
+            self.appear(FADE);
+        }
     }
     /// Rollt die Leiste so weit, dass die Bubble ganz zu sehen ist.
     fn reveal(self: &Rc<Self>, i: usize) {
@@ -482,6 +526,75 @@ impl Settings {
     }
     pub fn slid(&self) -> f64 {
         self.slide.get().0
+    }
+    /// Ziehen der Leiste; liefert, ob das Ereignis dazu gehört und kein Klick mehr ist.
+    fn pull(self: &Rc<Self>, e: Event) -> bool {
+        let room = self.strip_place().room;
+        match (e, self.pull.get()) {
+            (Event::Down(x, _), _) => {
+                let at = self.slid().clamp(0., room);
+                self.slide.set((at, at));
+                self.pull.set(Some(Pull { x, from: at, last: (x, now()), speed: 0., moved: false }));
+            }
+            (Event::Drag(x, _), Some(mut p)) if room > 0. && (p.moved || (x - p.x).abs() >= 6.) => {
+                let (t, dt) = (now(), now() - p.last.1);
+                if dt > 0. {
+                    p.speed = p.speed * 0.4 + (p.last.0 - x) / dt * 0.6;
+                }
+                (p.moved, p.last) = (true, (x, t));
+                self.pull.set(Some(p));
+                let at = (p.from + p.x - x).clamp(0., room);
+                self.slide.set((at, at));
+                self.kit.invalidate(STRIP);
+            }
+            (Event::Up, Some(p)) if p.moved => {
+                // Mit Schwung losgelassen läuft die Leiste noch ein Stück weiter.
+                if now() - p.last.1 < 0.08 {
+                    self.slide_to(self.slid() + (p.speed * 0.16).clamp(-600., 600.));
+                }
+                // Der Klick folgt gleich nach dem Loslassen und zählt dann nicht.
+                let me = Rc::downgrade(self);
+                run::post(move || {
+                    if let Some(me) = me.upgrade() {
+                        me.pull.set(None);
+                        me.kit.invalidate(STRIP);
+                    }
+                });
+            }
+            (Event::Up, _) => self.pull.set(None),
+            (Event::Click, Some(p)) => return p.moved,
+            _ => {}
+        }
+        false
+    }
+    fn pulling(&self) -> bool {
+        self.pull.get().is_some_and(|p| p.moved)
+    }
+
+    // ---- Umbenennen in der Leiste
+    pub fn begin_naming(self: &Rc<Self>, id: Guid) {
+        self.end_naming(true);
+        let found = app().state.borrow().groups.iter().enumerate().find(|(_, g)| g.id == id).map(|(i, g)| (i, g.name.clone()));
+        let Some((i, name)) = found else { return };
+        let field = Field::new(&name, 80);
+        field.select_all();
+        *self.naming.borrow_mut() = Some((id, field));
+        self.kit.set_focus(Some(NAME));
+        self.reveal(i);
+        self.kit.invalidate(STRIP);
+    }
+    /// Beendet das Umbenennen; ein leerer Name ändert nichts.
+    pub fn end_naming(self: &Rc<Self>, keep: bool) {
+        let Some((id, field)) = self.naming.borrow_mut().take() else { return };
+        let found = app().state.borrow().groups.iter().enumerate().find(|(_, g)| g.id == id).map(|(i, g)| (i, g.name.clone()));
+        let name = field.get();
+        if self.kit.focus() == Some(NAME) {
+            self.kit.set_focus(found.as_ref().map(|f| ("gruppe", f.0)));
+        }
+        self.kit.invalidate(STRIP);
+        if keep && !name.trim().is_empty() && found.is_some_and(|f| f.1 != name) {
+            app().rename_to(id, &name);
+        }
     }
 
     // ---- Verbindung
@@ -836,13 +949,12 @@ impl Settings {
         }
         let s = stored();
         let fade = u.running(FADE, "o", 1.);
-        let lift = (1. - fade) * 6.;
         u.c.layer(Rect::new(0., p.y, p.right() + MARGIN, p.height), None, fade, None, || {
             if let Some(panel) = self.panel.borrow().clone() {
                 return self.colors(u, p, &panel);
             }
             u.scrolled(self.page_id(), p, 14., |top| {
-                let y = top + 12. + lift;
+                let y = top + 12.;
                 let used = match self.scope.get() {
                     Scope::Bubble => self.part(u, y, p, &s, Part::Bubble),
                     Scope::Folder => self.part(u, y, p, &s, Part::Folder),
@@ -1193,9 +1305,20 @@ impl Settings {
             let me = self.clone();
             run::post(move || me.reveal(i));
         }
+        // Wer woanders hinklickt oder weiterspringt, ist mit dem Namen fertig.
+        if focus != Some(NAME) && self.naming.borrow().is_some() {
+            let me = self.clone();
+            run::post(move || {
+                if me.kit.focus() != Some(NAME) {
+                    me.end_naming(true);
+                }
+            });
+        }
         let a = app();
         let state = a.state.borrow();
         let icons = self.icons.borrow();
+        let naming = self.naming.borrow();
+        let orange = mark();
         let none = vec![];
         let solid = Rgba::argb(0xFF000000);
         let soft = |distance: f64| solid.fade(1. - (distance / 40.).clamp(0., 1.));
@@ -1206,35 +1329,77 @@ impl Settings {
             u.c.layer(p.view, None, 1., mask.as_ref(), || {
                 for (i, g) in state.groups.iter().enumerate() {
                     let r = Rect::new(p.view.x + i as f64 * p.item - offset, p.view.y, p.item, p.view.height).inset(1.5);
+                    let pen: Id = ("stift", i);
+                    let me: Id = ("gruppe", i);
+                    let field = naming.as_ref().filter(|n| n.0 == g.id).map(|n| &n.1);
+                    let over = (u.over(me) || u.over(pen)) && !self.pulling();
+                    let mut pen_at = Rect::default();
                     // Was außer Sicht liegt, bleibt für Tastatur und Bildschirmleser erreichbar.
-                    if r.right() > p.view.x && r.x < p.view.right() {
-                        let me: Id = ("gruppe", i);
+                    let seen = r.right() > p.view.x && r.x < p.view.right();
+                    if seen {
                         let chosen = self.selected.get() == Some(g.id);
                         let on = u.toward(me, "wahl", if chosen { 1. } else { 0. }, 160., 200., ease::linear);
-                        let sheen = u.toward(me, "sheen", if u.over(me) || chosen { 1. } else { 0. }, 140., 240., ease::linear);
+                        let sheen = u.toward(me, "sheen", if over || chosen { 1. } else { 0. }, 140., 240., ease::linear);
                         u.c.fill(r, 10., &l.hover.fade(0.7 * sheen).into());
-                        u.c.stroke(r.inset(0.75), 9.5, 1.5, &l.accent.fade(on).into());
                         let tile = tile_in(r);
                         u.c.border(tile, geometry::radius(state.settings.corner_roundness, 46., 46.), 1., &look::bubble_glass(&state.settings, Some(g)), &look::rim());
                         let list = icons.get(&g.id).unwrap_or(&none);
                         draw_grid(u.c, tile, Grid { pad: 5., border: 0., inset: 1. }, list, list.is_empty());
-                        let name = u.elided(&g.name, NOTE, r.width - 8.);
-                        u.c.text(&name, r.x + (r.width - name.width.min(r.width - 8.)) / 2., tile.bottom() + 4., l.muted.mix(l.ink, on));
+                        let shown = u.toward(pen, "da", if over && field.is_none() { 1. } else { 0. }, 130., 180., ease::linear);
+                        if field.is_none() {
+                            let room = r.width - 38.;
+                            let name = u.elided(&g.name, NOTE.weight(if chosen { 600 } else { 400 }), room);
+                            let (wide, y) = (name.width.min(room), tile.bottom() + 4.);
+                            let x = r.center().0 - wide / 2.;
+                            u.c.text(&name, x, y, l.muted.mix(orange, on));
+                            // Der Strich wächst aus der Mitte.
+                            u.c.fill(Rect::new(r.center().0 - wide * on / 2., y + name.height + 0.5, wide * on, 2.), 1., &orange.fade(on).into());
+                            pen_at = Rect::new(x + wide + 1., y - 2., 18., name.height + 4.);
+                            if shown > 0. {
+                                u.shape('\u{E70F}', 11.5, pen_at.center(), u.swell(pen, u.over(pen), 1.2), 0., orange.fade(shown), 0.);
+                            }
+                        }
                     }
                     self.bubble_hit(u, i, r, g.id, &g.name);
+                    if let Some(field) = field {
+                        let style = FieldLook { font: NOTE, pad: (3., 2.), fill: l.control, line: orange, ink: l.ink, glow: (orange, orange), radius: 5. };
+                        let height = Field::height(u, &style);
+                        let me = Rc::downgrade(self);
+                        field.draw(u, NAME, Rect::new(r.x + 2., r.y + 54., r.width - 4., height), &style, "", move || {
+                            if let Some(me) = me.upgrade() {
+                                me.kit.invalidate(STRIP);
+                            }
+                        });
+                        u.named(NAME, &t("Name der Bubble", "Bubble name"));
+                    } else if seen && over {
+                        let (weak, id) = (Rc::downgrade(self), g.id);
+                        let hint = t("Umbenennen · F2", "Rename · F2");
+                        u.hit(pen, pen_at, &hint, IDC_HAND, false, move |e| {
+                            if let (Event::Click, Some(s)) = (e, weak.upgrade()) {
+                                s.begin_naming(id);
+                            }
+                            e == Event::Click
+                        });
+                        u.means(pen, Role::Button, &hint);
+                    }
                 }
             })
         });
+        // Die Pfeile kommen erst mit der Maus, sonst stört nichts die weichen Ränder.
+        let near = matches!(self.kit.hovered(), Some(("gruppe" | "stift" | "leiste", _))) && !self.pulling();
         for (i, visible) in [offset > 1., p.room - offset > 1.].into_iter().enumerate() {
-            if visible {
+            let shown = u.toward(("leiste", i), "da", if near && visible { 1. } else { 0. }, 140., 200., ease::linear);
+            if shown > 0. {
                 let r = Rect::new(if i == 0 { p.view.x - 6. } else { p.view.right() - 20. }, p.view.y + 16., 26., 28.);
-                u.c.border(r, 9., 1., &Rgba { a: 235, ..l.control }.into(), &l.line.into());
                 let me = Rc::downgrade(self);
                 let hint = if i == 0 { t("Weiter links", "Further left") } else { t("Weiter rechts", "Further right") };
-                u.icon_button(("leiste", i), r, ['\u{E76B}', '\u{E76C}'][i], false, true, false, &hint, move || {
-                    if let Some(me) = me.upgrade() {
-                        me.slide_to(me.slide.get().1 + p.view.width * [-0.8, 0.8][i]);
-                    }
+                u.c.layer(r, None, shown, None, || {
+                    u.c.border(r, 9., 1., &Rgba { a: 235, ..l.control }.into(), &l.line.into());
+                    u.icon_button(("leiste", i), r, ['\u{E76B}', '\u{E76C}'][i], false, true, false, &hint, move || {
+                        if let Some(me) = me.upgrade() {
+                            me.slide_to(me.slide.get().1 + p.view.width * [-0.8, 0.8][i]);
+                        }
+                    });
                 });
             }
         }
@@ -1257,7 +1422,9 @@ impl Settings {
         let weak = Rc::downgrade(self);
         u.hit(me, r, &tr!("{} · Rechtsklick für Aktionen", "{} · right-click for actions", name), IDC_HAND, true, move |e| {
             match (e, weak.upgrade()) {
+                (e, Some(s)) if s.pull(e) => {}
                 (Event::Click, Some(s)) => s.select(id),
+                (Event::Key(VK_F2), Some(s)) => s.begin_naming(id),
                 (Event::Right, _) => run::post(move || menu::show(actions(id, false))),
                 _ => return false,
             }
@@ -1330,7 +1497,9 @@ impl Owner for Settings {
     }
     fn key(self: Rc<Self>, vk: VIRTUAL_KEY) -> bool {
         let editing = self.panel.borrow().is_some();
+        let naming = self.naming.borrow().is_some();
         match vk {
+            VK_ESCAPE | VK_RETURN if naming => self.end_naming(vk == VK_RETURN),
             VK_ESCAPE if editing => self.cancel_colors(),
             VK_ESCAPE => self.close(),
             VK_N if sys::key(VK_CONTROL) => app().create_group(),
@@ -1404,6 +1573,13 @@ impl Window for Settings {
                 self.kit.invalidate_all();
             },
             WM_CLOSE => self.close(),
+            WM_LBUTTONDOWN if self.naming.borrow().is_some() => {
+                let done = self.kit.message(h, message, wp, lp);
+                if self.kit.hovered() != Some(NAME) {
+                    self.end_naming(true);
+                }
+                return done;
+            }
             _ => return self.kit.message(h, message, wp, lp),
         }
         Some(LRESULT(0))

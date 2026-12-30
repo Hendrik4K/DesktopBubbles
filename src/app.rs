@@ -563,11 +563,14 @@ impl App {
         self.close_flyout();
         let Some(g) = self.group(group) else { return };
         if let Some(name) = ask(self.settings_window(), &t("Gruppe umbenennen", "Rename group"), &t("Gruppenname", "Group name"), &g.name) {
-            if let Some(g) = self.state.borrow_mut().group_mut(group) {
-                g.name = store::clean_name(&name);
-            }
-            self.changed(true);
+            self.rename_to(group, &name);
         }
+    }
+    pub fn rename_to(&self, group: Guid, name: &str) {
+        if let Some(g) = self.state.borrow_mut().group_mut(group) {
+            g.name = store::clean_name(name);
+        }
+        self.changed(true);
     }
     pub fn delete(&self, group: Guid) {
         self.close_flyout();
