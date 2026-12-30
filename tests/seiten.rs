@@ -148,6 +148,18 @@ fn seiten_wischen_und_schliessen() {
     f.clicked(nowhere.0, nowhere.1);
     assert!(f.folding() && !mouse::listening(f.hwnd()), "Ein Klick auf den leeren Desktop schließt sofort");
     quiet();
+    // Ein Klick auf den Desktop meldet erst „inaktiv“, und Windows nennt den Ordner noch kurz als Vordergrund.
+    let f = open(0);
+    sys::pretend_foreground(Some(f.hwnd()));
+    send(&f, WM_ACTIVATE, 1);
+    assert!(f.is_active() && !mouse::listening(f.hwnd()), "Ein aktiver Ordner hört nicht selbst auf Klicks");
+    run::wait(50.);
+    assert!(!f.folding());
+    send(&f, WM_ACTIVATE, 0);
+    run::wait(50.);
+    assert!(f.folding(), "Die Meldung zählt sofort, auch wenn der Vordergrund noch nicht umgestellt ist");
+    sys::pretend_foreground(None);
+    quiet();
     // Klick, während der Ordner noch aufgeht: Er schließt, sobald er offen ist.
     run::wait(250.);
     a.open(&a.bubbles()[0]);
@@ -197,6 +209,18 @@ fn seiten_wischen_und_schliessen() {
     swipe(&f, icon, (-75., 0.), 5);
     still(&f);
     assert_eq!(f.page.get(), 1, "Ein kurzer Schwung blättert");
+    // Eine schnelle Maus meldet den ganzen Weg in einem Schritt, danach steht sie beim Loslassen still.
+    f.turn(0, 0.);
+    still(&f);
+    at(&f, WM_LBUTTONDOWN, icon);
+    run::wait(120.);
+    at(&f, WM_MOUSEMOVE, (icon.0 - 160., icon.1));
+    let far = f.position();
+    assert!(far > 0.35 && far < 0.42, "Der Weg zählt ab dem Druckpunkt: {far}");
+    run::wait(120.);
+    at(&f, WM_LBUTTONUP, (icon.0 - 160., icon.1));
+    still(&f);
+    assert_eq!(f.page.get(), 1, "Auch ein Wischen in einem Schritt blättert");
     // Hin und zurück bis zum Anfang ist trotzdem kein Klick.
     at(&f, WM_LBUTTONDOWN, icon);
     for x in [-20., -60., -20., 0.] {
@@ -331,6 +355,27 @@ fn seiten_wischen_und_schliessen() {
     a.state.borrow_mut().groups[1].items.truncate(12);
     f.refresh();
     assert_eq!((f.page.get(), f.layout.get().pages), (1, 2));
+
+    // ---- Der Ordner ist immer gleich groß und füllt sich von oben links; erst der zehnte Eintrag bringt eine zweite Seite.
+    let size = (f.bounds().width, f.bounds().height);
+    for n in [0, 1, 4, 9, 10, 18, 19] {
+        a.state.borrow_mut().groups[1].items = entries(n);
+        f.refresh();
+        f.turn(0, 0.);
+        still(&f);
+        assert_eq!((f.bounds().width, f.bounds().height), size, "{n} Einträge ändern die Größe nicht");
+        assert_eq!(f.layout.get().pages, n.div_ceil(9).max(1), "{n} Einträge");
+        let first = f.tile_rect(0);
+        for i in 0..n.min(9) {
+            let r = f.tile_rect(i);
+            assert_eq!(((r.x - first.x) / r.width, (r.y - first.y) / r.height), ((i % 3) as f64, (i / 3) as f64), "Platz {i} von {n}");
+        }
+        if n > 9 {
+            assert!(f.tile_rect(9).x > f.layout.get().width, "Der zehnte liegt rechts auf der nächsten Seite");
+        }
+    }
+    a.state.borrow_mut().groups[1].items = entries(12);
+    f.refresh();
 
     // ---- Auf- und Zugehen von einer hinteren Seite, reduzierte Bewegung, Aussehen
     a.close_flyout();

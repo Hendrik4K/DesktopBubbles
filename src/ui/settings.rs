@@ -394,7 +394,7 @@ impl Settings {
     pub fn footprint(&self) -> PixelRect {
         let a = app();
         let s = a.state.borrow();
-        geometry::folder(&s.settings, self.selected.get().and_then(|g| s.group(g)).map_or(0, |g| g.items.len()))
+        geometry::folder(&s.settings)
     }
     pub fn preview_scale(&self) -> f64 {
         if self.whole.get() { 1. } else { 1. / 3. }

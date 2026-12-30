@@ -120,6 +120,8 @@ pub struct Flyout {
     pressed: Cell<Option<usize>>,
     glass_press: Cell<bool>,
     down: Cell<(f64, f64)>,
+    /// Laut WM_ACTIVATE das aktive Fenster
+    awake: Cell<bool>,
     /// Lage der Seiten beim Drücken
     down_at: Cell<f64>,
     pub hold: Cell<u64>,
@@ -174,6 +176,7 @@ impl Flyout {
             pressed: Cell::new(None),
             glass_press: Cell::new(false),
             down: Cell::default(),
+            awake: Cell::new(false),
             down_at: Cell::new(0.),
             hold: Cell::new(0),
             sorting: Cell::new(false),
@@ -214,8 +217,11 @@ impl Flyout {
     pub fn has_sample(&self) -> bool {
         self.lens.borrow().is_some() || self.frost.borrow().is_some()
     }
+    /// Aktiv heißt: Windows hat es gemeldet, und der Ordner steht im Vordergrund. Der Vordergrund allein genügt nicht:
+    /// Die Bubbles gehören dem Desktopfenster. Bei einem Klick auf den Desktop kommt deshalb erst WM_ACTIVATE (inaktiv),
+    /// und GetForegroundWindow nennt noch einige Millisekunden lang den Ordner.
     pub fn is_active(&self) -> bool {
-        unsafe { GetForegroundWindow() == self.hwnd() }
+        self.awake.get() && sys::foreground() == self.hwnd()
     }
     /// Dem aktiven Fenster meldet Windows das Verlassen (WM_ACTIVATE). Lehnt Windows dem Ordner den Vordergrund ab,
     /// käme diese Meldung nie; nur dann hört er selbst auf Klicks daneben.
@@ -564,9 +570,10 @@ impl Flyout {
         // Kleine Bildschirme bekommen weniger Spalten oder Reihen und dafür mehr Seiten; gezeigt wird immer alles.
         let columns = (((width - 2. * EDGE) / step + 1e-6).floor() as usize).max(1);
         let most = ((limit / step + 1e-6).floor() as usize).clamp(1, pages::ROWS);
-        let (per_page, rows) = (columns * most, count.div_ceil(columns).min(most));
+        let per_page = columns * most;
         let pages = pages::count(count, per_page);
-        let view = if count == 0 { s.tile_size * 2. } else { rows as f64 * step }.min(limit);
+        // Alle Reihen stehen immer, auch leer: Der Ordner ändert seine Größe nicht mit dem Inhalt.
+        let view = (most as f64 * step).min(limit);
         self.layout.set(Layout { width: px(width), height: px(view + 2. * EDGE), columns, step, icon: px((s.tile_size * 72. / 116.).min(112.)), view, per_page, pages });
         if self.page.get() >= pages {
             self.page.set(pages - 1);
@@ -1183,7 +1190,13 @@ impl Flyout {
         let pressed = self.pressed.get();
         if pressed.is_some() || self.glass_press.get() {
             match (pages::pull(dx, dy, pressed.is_some(), self.layout.get().pages), pressed) {
-                (Pull::Swipe, _) => return self.begin_swipe(x),
+                (Pull::Swipe, _) => {
+                    // Eine schnelle Maus springt weit über die Schwelle: Weg und Schwung zählen ab dem Druckpunkt.
+                    let since = (now() - self.pace.get().at).max(0.016);
+                    self.begin_swipe(self.down.get().0 + dx.signum() * pages::SLOP.min(dx.abs()));
+                    self.pace.set(Pace { at: now(), x, speed: -dx / self.layout.get().width / since });
+                    return self.swipe(x, y);
+                }
                 (Pull::Take, Some(i)) => return self.export(i),
                 (_, Some(_)) => return,
                 _ => {}
@@ -1233,15 +1246,16 @@ pub fn draw_dots(c: &Canvas, width: f64, height: f64, radius: f64, pages: usize,
     if pages < 2 {
         return;
     }
-    let (look, none) = (look(), BLACK.fade(0.));
+    let look = look();
     for page in 0..pages {
         let d = Dot::new(page, pages, width, height, radius);
         let on = (1. - (page as f64 - at).abs()).clamp(0., 1.);
         if look.contrast {
             c.circle(d.x, d.y, d.size / 2., look.surface.mix(look.ink, on), look.ink, 1.);
         } else {
-            let (ink, rest, full) = if bright { (BLACK, 0.24, 0.72) } else { (WHITE, 0.4, 1.) };
-            c.circle(d.x, d.y, d.size / 2., ink.fade(rest + (full - rest) * on), none, 0.);
+            // Die gezeigte Seite leuchtet weiß, die übrigen sind grau; ein dunkler Ring hält das Weiß auch auf hellem Grund sichtbar.
+            let (rest, ring) = if bright { (BLACK.fade(0.32), BLACK.fade(0.5 * on)) } else { (WHITE.fade(0.4), BLACK.fade(0.22)) };
+            c.circle(d.x, d.y, d.size / 2., rest.mix(WHITE, on), ring, 1.);
         }
     }
 }
@@ -1330,6 +1344,7 @@ impl Window for Flyout {
                 return Some(LRESULT(1));
             }
             WM_ACTIVATE => {
+                self.awake.set(wp.0 & 0xFFFF != 0);
                 self.watch_clicks();
                 if wp.0 & 0xFFFF != 0 {
                     self.leave_when_open.set(false);
@@ -1360,6 +1375,7 @@ impl Window for Flyout {
                 let (x, y) = self.point();
                 self.down.set((x, y));
                 self.down_at.set(self.position());
+                self.pace.set(Pace { at: now(), x, speed: 0. });
                 if self.keys.replace(false) {
                     self.repaint();
                 }

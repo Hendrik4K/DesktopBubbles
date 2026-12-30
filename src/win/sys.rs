@@ -34,6 +34,14 @@ thread_local!(static PRETEND: std::cell::Cell<Option<(i32, i32)>> = const { std:
 pub fn pretend_cursor(at: Option<(i32, i32)>) {
     PRETEND.with(|p| p.set(at));
 }
+thread_local!(static FRONT: std::cell::Cell<Option<HWND>> = const { std::cell::Cell::new(None) });
+/// Für Prüfläufe: als stünde dieses Fenster im Vordergrund
+pub fn pretend_foreground(h: Option<HWND>) {
+    FRONT.with(|f| f.set(h));
+}
+pub fn foreground() -> HWND {
+    FRONT.with(|f| f.get()).unwrap_or_else(|| unsafe { GetForegroundWindow() })
+}
 thread_local!(static CONTRAST: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 /// Für Prüfläufe: hoher Kontrast, ohne die Windows-Einstellung anzufassen
 pub fn pretend_contrast(on: bool) {

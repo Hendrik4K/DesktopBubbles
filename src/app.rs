@@ -24,7 +24,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::IDataObject;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-pub const VERSION: &str = "26.12.29";
+pub const VERSION: &str = "26.12.30";
 pub const REPOSITORY: &str = "https://github.com/Hendrik4K/DesktopBubbles";
 const NONE: u32 = 0;
 const COPY: u32 = 1;

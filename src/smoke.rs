@@ -1103,6 +1103,19 @@ fn closing(r: &Report, a: &App) -> Res<()> {
     }
     window().close();
     quiet();
+    // Beim Klick auf den Desktop meldet Windows das Verlassen, bevor es den Vordergrund umstellt.
+    let f = open(0).unwrap();
+    sys::pretend_foreground(Some(f.hwnd()));
+    unsafe {
+        SendMessageW(f.hwnd(), WM_ACTIVATE, Some(WPARAM(1)), Some(LPARAM(0)));
+        SendMessageW(f.hwnd(), WM_ACTIVATE, Some(WPARAM(0)), Some(LPARAM(0)));
+    }
+    run::wait(50.);
+    let left = f.folding();
+    sys::pretend_foreground(None);
+    r.check("Verlassen zählt sofort, auch wenn Windows den Vordergrund erst danach umstellt", left, "");
+    a.close_flyout();
+    quiet();
     // Ordner, dem Windows den Vordergrund verweigert hat: Der Klick daneben kommt über einen anderen Weg an.
     let f = open(0).unwrap();
     let area = sys::monitor_at(f.at.get().0, f.at.get().1).work;
@@ -1955,6 +1968,7 @@ fn flows(r: &Report, a: &App) -> Res<()> {
     (0..12).for_each(|_| wheel(1));
     still();
     r.check("Mausrad blättert je Raste eine Seite bis an beide Enden", l.pages == 11 && one == 1 && end == 10 && f.page.get() == 0 && f.position() == 0., format!("{one} {end} {} von {}", f.page.get(), l.pages));
+    let _ = std::fs::remove_file(&marker); // von der Eingabetaste oben
     let (from, by) = (tile(&f, 1), 150. * f.scale.get());
     let swipe = |way: f64| {
         mouse(f.hwnd(), WM_LBUTTONDOWN, from.0, from.1);

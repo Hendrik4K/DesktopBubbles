@@ -1,25 +1,27 @@
 # Änderungen
 
-## 26.12.29 · 29.12.2026
+## 26.12.30 · 30.12.2026
 
 **Deutsch**
 
 - Seiten im geöffneten Ordner: Passen nicht alle Symbole auf eine Seite (bei drei Spalten 9), zeigen Punkte unten die Seiten an. Bisher wurde der Ordner höher und bekam eine Bildlaufleiste.
+- Der geöffnete Ordner ist immer gleich groß, normalerweise 3 × 3 Plätze, gefüllt von oben links nach unten rechts. Bisher wuchs er mit dem Inhalt nach unten. Erst mit dem zehnten Symbol kommt rechts eine zweite Seite dazu, und erst dann erscheinen Punkte: weiß für die gezeigte Seite, grau für die übrigen.
 - Blättern durch Wischen nach links oder rechts, auch über einem Symbol, mit Mausrad, Pfeiltasten oder Klick auf einen Punkt. Nach einem Wischen startet nie ein Programm.
 - Herausziehen geht weiter ohne Haltepause. Bei mehreren Seiten nach oben oder unten losziehen oder seitlich deutlich über den Ordner hinaus. Bei einer Seite ist alles wie bisher.
 - Beim Sortieren am linken oder rechten Rand warten blättert, so lassen sich Symbole über Seiten hinweg tauschen.
 - Neu in den Einstellungen: **Zusätzliche Seiten im Ordner**, Standard 3. Ist eine Bubble voll, sagt die App das, bevor sie etwas vom Desktop nimmt. Bubbles, die schon mehr enthalten, zeigen weiter alles.
-- Ein Klick auf den leeren Desktop schließt den Ordner auch dann sofort, wenn Windows ihm beim Öffnen den Vordergrund verweigert hat. Bisher blieb er dann bis zum automatischen Schließen offen.
+- Ein Klick auf den leeren Desktop schließt den Ordner jetzt jedes Mal sofort. Bisher blieb er manchmal bis zum automatischen Schließen offen, weil Windows den Wechsel zum Desktop meldet, kurz bevor er vollzogen ist. Dasselbe gilt, wenn Windows dem Ordner beim Öffnen den Vordergrund verweigert hat.
 - Die Auswahl mit der Tastatur hat jetzt einen sichtbaren Rahmen.
 
 **English**
 
 - Pages in the open folder: when the icons don't fit on one page (9 with three columns), dots at the bottom show the pages. Until now the folder grew taller and got a scroll bar.
+- The open folder always has the same size, normally 3 × 3 places, filled from top left to bottom right. Until now it grew downwards with its content. Only the tenth icon adds a second page on the right, and only then do dots appear: white for the page shown, grey for the others.
 - Turn pages by swiping left or right, even on top of an icon, with the mouse wheel, the arrow keys or a click on a dot. A swipe never starts a program.
 - Dragging an icon out still works without holding first. With several pages, start upward or downward, or drag sideways well past the folder. With one page everything works as before.
 - While sorting, waiting at the left or right edge turns the page, so icons can be swapped across pages.
 - New in the settings: **Extra pages in the folder**, default 3. When a bubble is full, the app says so before it takes anything off the desktop. Bubbles that already hold more still show everything.
-- A click on the empty desktop now closes the folder right away even if Windows refused to bring it to the foreground when it opened. Until now it stayed open until the automatic closing.
+- A click on the empty desktop now closes the folder right away every time. Until now it sometimes stayed open until the automatic closing, because Windows announces the switch to the desktop shortly before it is done. The same goes for a folder that Windows refused to bring to the foreground when it opened.
 - The keyboard selection now has a visible frame.
 
 ## 26.12.25 · 25.12.2026

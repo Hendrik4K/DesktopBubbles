@@ -26,10 +26,9 @@ impl PixelRect {
 pub fn radius(percent: f64, width: f64, height: f64) -> f64 {
     width.min(height).max(0.) * (if percent.is_finite() { percent } else { 14. }).clamp(0., 50.) / 100.
 }
-/// Größe eines geöffneten Ordners in DIP: 22 Innenabstand und 1 Rand je Seite. Ab der zweiten Seite stehen alle Reihen.
-pub fn folder(s: &BubbleSettings, count: usize) -> PixelRect {
-    let rows = if count == 0 { 2. } else { (count as f64 / s.columns as f64).ceil().min(pages::ROWS as f64) };
-    PixelRect::new(0., 0., s.columns as f64 * s.tile_size + 48., rows * s.tile_size + 46.)
+/// Größe eines geöffneten Ordners in DIP: 22 Innenabstand und 1 Rand je Seite. Sie hängt nicht vom Inhalt ab.
+pub fn folder(s: &BubbleSettings) -> PixelRect {
+    PixelRect::new(0., 0., s.columns as f64 * s.tile_size + 48., pages::ROWS as f64 * s.tile_size + 46.)
 }
 pub fn clamp(x: f64, y: f64, width: f64, height: f64, area: PixelRect) -> (f64, f64) {
     let one = |v: f64, start: f64, end: f64, size: f64| (if v.is_finite() { v } else { start }).clamp(start, start.max(end - size));

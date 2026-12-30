@@ -355,10 +355,11 @@ fn farbkopplung() {
 #[test]
 fn ordnergeometrie() {
     let mut s = BubbleSettings::default();
-    let f = |s: &BubbleSettings, n| (geometry::folder(s, n).width, geometry::folder(s, n).height);
-    assert!(f(&s, 4) == (396., 278.) && f(&s, 7).1 == 394. && f(&s, 0).1 == 278.);
+    // Immer drei Reihen, ganz gleich, was darin liegt
+    let f = |s: &BubbleSettings| (geometry::folder(s).width, geometry::folder(s).height);
+    assert_eq!(f(&s), (396., 394.));
     s.tile_size = 160.;
-    assert!(f(&s, 7) == (528., 526.) && f(&s, 10) == (528., 526.) && f(&s, 300) == (528., 526.));
+    assert_eq!(f(&s), (528., 526.));
     assert!(geometry::radius(25., 76., 76.) == 19. && geometry::radius(25., 400., 300.) == 75. && geometry::radius(100., 400., 300.) == 150.);
 }
 #[test]
