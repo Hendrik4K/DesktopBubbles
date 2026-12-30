@@ -62,7 +62,7 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 
 - **Bedienung wie vom Smartphone gewohnt**<br>Bubble anklicken, App wählen, fertig. Verknüpfungen, Programme, Ordner, Webadressen und Store-Apps nach Gaming, Arbeit, Kreativ oder was du willst gruppieren. Die Programme selbst bleiben, wo sie sind.
 - **Style-Auswahl: Liquid Glass, Matt, Klar oder Milchglas**<br>Liquid Glass bricht den echten Hintergrund an den Kanten wie eine Linse, die Stärke ist einstellbar. Milchglas zeichnet ihn weich. Die Symbole bleiben immer scharf.
-- **Anpassbare Ordner**<br>Halten, bis alles wackelt, dann Symbole tauschen. Ordner springen mit Schwung aus der Miniatur auf. Farbe je Bubble oder für alle (Farbkreis, HEX, Pipette), Größe und Transparenz bis 100 Prozent, Vorschau 1:3 oder 1:1, Name an oder aus, Hell, Dunkel oder wie Windows.
+- **Anpassbare Ordner**<br>Halten, bis alles wackelt, dann Symbole tauschen. Ordner springen mit Schwung aus der Miniatur auf. Farbe je Bubble oder für alle (Farbkreis, HEX, Pipette), Größe und Transparenz bis 100 Prozent, Name an oder aus, Hell, Dunkel oder wie Windows. Die Einstellungen zeigen alles live auf deinem eigenen Hintergrundbild, und eine Kette verbindet Bubble und Ordner, wenn beide gleich aussehen sollen.
 - **Seiten**<br>Passen nicht alle Symbole auf eine Seite, bekommt der Ordner weitere, mit Punkten wie am Handy. Blättern per Wischen, Mausrad oder Pfeiltasten. Wie viele Seiten eine Bubble füllen darf, stellst du ein.
 - **Automation**<br>Verlässt du den Ordner, fällt er nach einstellbaren Sekunden wie eine Tür hinter dir zu. Legt ein Programm-Update seine Verknüpfung wieder auf den Desktop, wandert sie von selbst zurück in ihre Bubble.
 - **Drag & Drop**<br>Rein in die Bubble, raus auf den Desktop, rüber in eine andere Bubble.
@@ -76,7 +76,7 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 <details>
 <summary><b>📷 Mehr Bilder</b></summary>
 
-<!-- Platz für weitere GIFs: 1:3 ↔ 1:1, Farbwähler mit Pipette, Sprachschalter, Messleiste -->
+<!-- Platz für weitere GIFs: Kette verbinden und trennen, Farbwähler mit Pipette, Sprachschalter, Messleiste -->
 <p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles mit Liquid Glass auf einem Windows-11-Desktop: gläserne App-Ordner mit Gaming-Launchern und Adobe-Apps, daneben die Verwaltung"></p>
 
 </details>
@@ -94,13 +94,14 @@ Die App wartet danach im Infobereich der Taskleiste; ein Klick auf das Seifenbla
 | In eine andere Bubble | Ohne Haltepause direkt auf die andere Bubble ziehen |
 | Zurück auf den Desktop | Symbol hinausziehen oder Rechtsklick → Zurück zum Desktop |
 | Herausziehen bei mehreren Seiten | Nach oben oder unten losziehen, dann in jede Richtung; oder seitlich deutlich über den Ordner hinaus |
-| Mehr Platz | Einstellungen → Zusätzliche Seiten im Ordner (Standard 3, also 36 Symbole bei drei Spalten) |
+| Mehr Platz | Einstellungen → Ordner → Zusätzliche Seiten (Standard 3, also 36 Symbole bei drei Spalten) |
 | Nur aus der Gruppe entfernen | Rechtsklick auf Symbol → Aus Gruppe löschen (klappt auch bei defektem Ziel) |
-| Bubble wiederfinden | Rechtsklick auf die Gruppenzeile → Auf dem Desktop finden |
-| Einstellungen | Zahnrad unten rechts; erneut klicken oder Zurück-Pfeil führt zurück |
+| Bubble wiederfinden | In den Einstellungen Rechtsklick auf die Bubble in der unteren Leiste → Auf dem Desktop finden |
+| Aussehen ändern | In den Einstellungen Bubble, Ordner oder Fenster in der Vorschau anklicken; die Regler stehen darunter |
+| Bubble und Ordner gleich einstellen | Kette zwischen beiden anklicken; noch ein Klick trennt sie |
 | Tastatur | Tab / Umschalt+Tab und Pfeile hoch / runter wählen, Pfeile links / rechts blättern (bei einer Seite: wählen), Enter / Leertaste startet; Strg+N legt eine Bubble an |
 
-Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfernt die App das Original vom Desktop. Wer nur kopieren will, schaltet **Einstellungen → Desktop-Originale nach Übernahme entfernen** aus. Programme, Dateien und Ordner werden nie verschoben. Beim Zurücklegen entsteht zuerst die neue Verknüpfung auf dem Desktop, erst dann verschwindet der Eintrag. Details: [Verknüpfungen und Rückgabe](docs/SHORTCUTS.md).
+Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfernt die App das Original vom Desktop. Wer nur kopieren will, schaltet **Einstellungen → Start & Desktop → Desktop-Originale nach Übernahme entfernen** aus. Programme, Dateien und Ordner werden nie verschoben. Beim Zurücklegen entsteht zuerst die neue Verknüpfung auf dem Desktop, erst dann verschwindet der Eintrag. Details: [Verknüpfungen und Rückgabe](docs/SHORTCUTS.md).
 
 </details>
 
@@ -109,11 +110,11 @@ Persönliche Desktop-Verknüpfungen werden zuerst geprüft kopiert, danach entfe
 
 **Voraussetzungen:** Windows 11 x64. Mehr braucht die App nicht.
 
-**Deine Daten** liegen bei der installierten Version unter `%LOCALAPPDATA%\Programs\DesktopBubbles\data`. **Einstellungen → Datenordner öffnen** zeigt immer den tatsächlich genutzten Ordner. Unter **Einstellungen → Daten & Werkzeuge** kannst du Sicherungen (`.bubbles`) exportieren und importieren, alle Verknüpfungen auf den Desktop zurücklegen und einen lokalen Diagnosebericht speichern.
+**Deine Daten** liegen bei der installierten Version unter `%LOCALAPPDATA%\Programs\DesktopBubbles\data`. **Einstellungen → Daten → Datenordner öffnen** zeigt immer den tatsächlich genutzten Ordner. Dort kannst du auch Sicherungen (`.bubbles`) exportieren und importieren und einen lokalen Diagnosebericht speichern. Alle Verknüpfungen auf den Desktop zurücklegen geht unter **Einstellungen → Start & Desktop**.
 
 **Updates:** Einfach den neuen Installer starten. Er beendet ein laufendes DesktopBubbles sauber und startet es danach wieder (bis Version 26.12.05 vorher noch **Tray → Beenden**). Deine Bubbles bleiben erhalten, der Installer sichert sie vorher. Beim Wechsel von einer Version bis 26.12.05.3 kommen deren Programmdateien in den Papierkorb, weil die App sie nicht mehr braucht. Eine automatische Update-Installation gibt es nicht; das Tray-Menü kann aber nach neuen Versionen suchen.
 
-**Deinstallieren:** Vorher **Einstellungen → Verknüpfungen auf Desktop zurücklegen** ausführen, sonst liegen übernommene Verknüpfungen nur noch im Datenordner. Danach fragt die Deinstallation **Einstellungen auch löschen?** Mit „Nein“ (vorgewählt) bleiben deine Daten, und eine spätere Installation macht dort weiter; mit „Ja“ kommen sie in den Papierkorb.
+**Deinstallieren:** Vorher **Einstellungen → Start & Desktop → Verknüpfungen auf Desktop zurücklegen** ausführen, sonst liegen übernommene Verknüpfungen nur noch im Datenordner. Danach fragt die Deinstallation **Einstellungen auch löschen?** Mit „Nein“ (vorgewählt) bleiben deine Daten, und eine spätere Installation macht dort weiter; mit „Ja“ kommen sie in den Papierkorb.
 
 <details>
 <summary>🆘 <b>Für Umsteiger:</b> portable Version, eigene Datenordner und Autostart</summary>

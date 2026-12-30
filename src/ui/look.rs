@@ -1,7 +1,7 @@
 //! Farben und Materialien (Klar, Matt, Milchglas, Liquid Glass) sowie einfache Zeitverläufe.
 use crate::core::color::ColorValue;
 use crate::core::theme::ThemePalette;
-use crate::core::{BubbleGroup, BubbleSettings};
+use crate::core::{BubbleGroup, BubbleSettings, Part};
 use crate::win::gfx::{BLACK, CLEAR, Paint, Rgba, WHITE};
 use crate::win::{glass, sys};
 use std::cell::{Cell, RefCell};
@@ -49,20 +49,23 @@ pub fn set_accent(hex: &str) {
     }
 }
 
-fn matte(s: &BubbleSettings) -> bool {
-    s.glass > 0.65
+fn matte(s: &BubbleSettings, part: Part) -> bool {
+    s.style(part).glass > MATTE
 }
+/// Ab hier gilt Glas als matt.
+pub const MATTE: f64 = 0.65;
 pub fn app_glass(s: &BubbleSettings) -> Paint {
-    material(look().basis, s.app_opacity, matte(s))
+    material(look().basis, s.app_opacity, matte(s, Part::Bubble))
 }
-pub fn color_draft(s: &BubbleSettings, color: &str) -> Paint {
-    material(tint(color), s.opacity, matte(s))
+/// Glasfläche eines Teils in einer bestimmten Farbe
+pub fn part_glass(s: &BubbleSettings, part: Part, color: &str) -> Paint {
+    if part == Part::Folder && s.frosted() { frost(s.folder_opacity()) } else { material(tint(color), s.opacity_of(part).clamp(0., 0.95), matte(s, part)) }
 }
 pub fn bubble_glass(s: &BubbleSettings, g: Option<&BubbleGroup>) -> Paint {
-    material(tint(&s.color(g)), s.opacity.clamp(0., 0.95), matte(s))
+    part_glass(s, Part::Bubble, &s.color(g))
 }
 pub fn folder_glass(s: &BubbleSettings, g: Option<&BubbleGroup>) -> Paint {
-    if s.frosted() { frost(s.folder_opacity()) } else { material(tint(&s.color(g)), s.window_opacity.clamp(0., 0.95), matte(s)) }
+    part_glass(s, Part::Folder, &s.color_of(Part::Folder, g))
 }
 fn tint(hex: &str) -> Rgba {
     ColorValue::parse(hex).map_or(BLACK, |c| Rgba { a: 255, r: c.r, g: c.g, b: c.b })
@@ -103,12 +106,19 @@ pub fn rim() -> Paint {
     }
     Paint::linear((0., 0.), (1., 1.), &[(0., Rgba::argb(0xDCFFFFFF)), (0.45, Rgba::argb(0x28CCEBF5)), (1., Rgba::argb(0x6EFFFFFF))])
 }
-pub fn bubble_rim(s: &BubbleSettings) -> Paint {
-    if !look().contrast && s.opacity <= 0. { Paint::NONE } else { rim() }
+/// Rand eines Teils; ganz durchsichtig verschwindet auch er.
+pub fn part_rim(s: &BubbleSettings, part: Part) -> Paint {
+    if !look().contrast && s.opacity_of(part) <= 0. { Paint::NONE } else { rim() }
 }
-pub fn liquid(s: &BubbleSettings, g: Option<&BubbleGroup>, radius: f64, scale: f64) -> glass::Options {
+pub fn bubble_rim(s: &BubbleSettings) -> Paint {
+    part_rim(s, Part::Bubble)
+}
+pub fn liquid(s: &BubbleSettings, part: Part, g: Option<&BubbleGroup>, radius: f64, scale: f64) -> glass::Options {
+    liquid_in(s, part, &s.color_of(part, g), radius, scale)
+}
+pub fn liquid_in(s: &BubbleSettings, part: Part, color: &str, radius: f64, scale: f64) -> glass::Options {
     let dark = look().dark;
-    glass::Options { radius, scale, dark, tint: tint(&s.color(g)), tint_amount: if dark { 0.1 } else { 0.08 }, strength: s.liquid_strength }
+    glass::Options { radius, scale, dark, tint: tint(color), tint_amount: if dark { 0.1 } else { 0.08 }, strength: s.style(part).strength }
 }
 pub fn animations(s: &BubbleSettings) -> bool {
     s.animations && sys::system_animations()

@@ -28,7 +28,6 @@ pub enum Role {
     Button,
     Check(bool),
     Slider { value: f64, min: f64, max: f64, step: f64, large: f64 },
-    Combo { text: String, open: bool },
     List,
     /// Eintrag einer Liste; der gewählte trägt `true`.
     Item(bool),
@@ -44,7 +43,6 @@ impl Role {
             Role::Button => UIA_ButtonControlTypeId,
             Role::Check(_) => UIA_CheckBoxControlTypeId,
             Role::Slider { .. } => UIA_SliderControlTypeId,
-            Role::Combo { .. } => UIA_ComboBoxControlTypeId,
             Role::List => UIA_ListControlTypeId,
             Role::Item(_) => UIA_ListItemControlTypeId,
             Role::Edit(_) => UIA_EditControlTypeId,
@@ -201,14 +199,6 @@ fn tell(api: &Api, h: HWND, source: Weak<dyn Source>, old: Option<Last>, next: L
             (Some(Role::Check(a)), Some(Role::Check(b))) if a != b => change(UIA_ToggleToggleStatePropertyId, toggle(a).0.into(), toggle(b).0.into()),
             (Some(Role::Slider { value: a, .. }), Some(Role::Slider { value: b, .. })) if a != b => change(UIA_RangeValueValuePropertyId, a.into(), b.into()),
             (Some(Role::Edit(a)), Some(Role::Edit(b))) if a != b => change(UIA_ValueValuePropertyId, a.as_str().into(), b.as_str().into()),
-            (Some(Role::Combo { text: a, open: c }), Some(Role::Combo { text: b, open: d })) => {
-                if a != b {
-                    change(UIA_ValueValuePropertyId, a.as_str().into(), b.as_str().into());
-                }
-                if c != d {
-                    change(UIA_ExpandCollapseExpandCollapseStatePropertyId, spread(c).0.into(), spread(d).0.into());
-                }
-            }
             _ => {}
         }
     }
@@ -370,10 +360,10 @@ impl IRawElementProviderSimple_Impl for Node_Impl {
             UIA_InvokePatternId => role == Role::Button || menu(false),
             UIA_TogglePatternId => matches!(role, Role::Check(_) | Role::Menu { checked: true, .. }),
             UIA_RangeValuePatternId => matches!(role, Role::Slider { .. }),
-            UIA_ValuePatternId => matches!(role, Role::Edit(_) | Role::Combo { .. }),
-            UIA_ExpandCollapsePatternId => matches!(role, Role::Combo { .. }) || menu(true),
+            UIA_ValuePatternId => matches!(role, Role::Edit(_)),
+            UIA_ExpandCollapsePatternId => menu(true),
             UIA_SelectionItemPatternId => matches!(role, Role::Item(_)),
-            UIA_SelectionPatternId => matches!(role, Role::List | Role::Combo { .. }),
+            UIA_SelectionPatternId => role == Role::List,
             _ => false,
         };
         if !fits {
@@ -510,7 +500,7 @@ impl IValueProvider_Impl for Node_Impl {
     }
     fn Value(&self) -> Result<BSTR> {
         Ok(match self.part()?.role {
-            Role::Edit(t) | Role::Combo { text: t, .. } => BSTR::from(t),
+            Role::Edit(t) => BSTR::from(t),
             _ => BSTR::new(),
         })
     }
@@ -527,7 +517,7 @@ impl IExpandCollapseProvider_Impl for Node_Impl {
     }
     fn ExpandCollapseState(&self) -> Result<ExpandCollapseState> {
         Ok(match self.part()?.role {
-            Role::Combo { open, .. } | Role::Menu { sub: Some(open), .. } => spread(open),
+            Role::Menu { sub: Some(open), .. } => spread(open),
             _ => ExpandCollapseState_LeafNode,
         })
     }

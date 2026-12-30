@@ -4,7 +4,7 @@ use crate::app::{App, app};
 use crate::core::loc::english;
 use crate::core::text::{combine, ends_ic};
 use crate::core::theme::mode_color;
-use crate::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Fault, Guid, PixelRect, Res, geometry, pages, targets};
+use crate::core::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Fault, Guid, Part, PixelRect, Res, geometry, pages, targets};
 use crate::infra::json::Writer;
 use crate::infra::location::{self, DataLocation};
 use crate::infra::manager::{At, ShortcutManager};
@@ -14,8 +14,8 @@ use crate::ui::bubble::{Bubble, fit};
 use crate::ui::flyout::Flyout;
 use crate::ui::kit::{Event, Id};
 use crate::ui::look::{self, look};
-use crate::ui::settings::{self, Scope, Settings};
-use crate::ui::{color, menu, meter, motion, tray};
+use crate::ui::settings::{self, Scope, Settings, Tint};
+use crate::ui::{color, menu, meter, motion, stage, tray};
 use crate::win::desktop::Platform;
 use crate::win::drag::{self, Outgoing};
 use crate::win::gfx::{Pixels, Rgba};
@@ -197,9 +197,10 @@ pub fn run(appearance_only: bool) -> Res<()> {
     tracking(&r, &a)?;
     colors(&r, &a)?;
     general(&r, &a)?;
+    chain(&r, &a)?;
     modes(&r, &a)?;
     linking(&r, &a)?;
-    glass_menu(&r, &a)?;
+    glass_choice(&r, &a)?;
     folder_tab(&r, &a)?;
     folder_glass(&r, &a)?;
     liquid(&r, &a)?;
@@ -219,6 +220,31 @@ pub fn run(appearance_only: bool) -> Res<()> {
     rest(&r, &a)?;
     sys::pretend_cursor(None);
     write(&r, appearance_only, cycles)
+}
+/// Nur die Verwaltung, ohne echten Desktop: für den automatischen Test. Liefert, was nicht stimmt.
+pub fn management() -> Res<Vec<String>> {
+    let a = app();
+    let r = Report::default();
+    *a.state.borrow_mut() = fixture()?;
+    a.edit(store::validate)?;
+    look::apply(&stored(), None, None);
+    crate::core::loc::use_language(Some("de"));
+    a.rebuild_as(false);
+    run::wait(600.);
+    tracking(&r, &a)?;
+    colors(&r, &a)?;
+    general(&r, &a)?;
+    chain(&r, &a)?;
+    modes(&r, &a)?;
+    linking(&r, &a)?;
+    glass_choice(&r, &a)?;
+    folder_tab(&r, &a)?;
+    folder_glass(&r, &a)?;
+    liquid(&r, &a)?;
+    miniature(&r, &a)?;
+    keyboard(&r, &a);
+    let failed = r.checks.borrow().iter().filter(|c| !c.passed).map(|c| format!("{} · {}", c.name, c.note)).collect();
+    Ok(failed)
 }
 fn write(r: &Report, appearance_only: bool, cycles: (f64, f64, u32, u32, f64)) -> Res<()> {
     for s in ["Echter Explorer-Neustart", "Win+D mit Benutzerinteraktion", "Mehrere Monitore und gemischte DPI", "Gaming / GPU / Frametimes", "Beliebige Drittanbieter-Programme / UAC / Store-App-Start", "Drag & Drop mit physischer Maus", "Anmeldung / Autostart"] {
@@ -419,6 +445,7 @@ fn tracking(r: &Report, a: &App) -> Res<()> {
     shot("settings-light.png")?;
     let w = window();
     let m = w.meter.clone();
+    w.select_scope(Scope::Data);
     run::wait(1200.);
     r.check("Tracking startet beim Öffnen nicht automatisch", m.samples() == 0 && !m.tracking() && !m.is_open(), "");
     m.unfold(true);
@@ -437,6 +464,7 @@ fn tracking(r: &Report, a: &App) -> Res<()> {
     shot("measurement-open.png")?;
     m.toggle();
     m.unfold(false);
+    w.select_scope(Scope::Bubble);
     run::wait(900.);
     Ok(())
 }
@@ -463,24 +491,25 @@ fn colors(r: &Report, a: &App) -> Res<()> {
     let original = color_of(0);
     a.request_save();
     a.flush();
-    // Ein niedriges Fenster, damit die Farbwahl wirklich Platz schaffen muss
+    // Das niedrigste Fenster, damit die Bühne der Farbwahl wirklich Platz machen muss
     resize(560.);
     let before = sys::bounds(w.hwnd());
     r.check("Farbknopf vorhanden", kit.place(settings::COLOR).is_some(), "");
     kit.press(settings::COLOR);
     run::wait(900.);
     let after = sys::bounds(w.hwnd());
-    r.check("Farbwähler bekommt Platz durch ein höheres Fenster", after.height > before.height, format!("vorher={}, jetzt={}", show(before), show(after)));
-    let s = kit.scroll(("farben", 0));
-    r.check("Farbwähler: Fenster wächst, bis er ganz sichtbar ist", s.room() <= 1., s.room());
+    r.check("Farbwähler: das Fenster bleibt, wie es ist", same(after, before), format!("vorher={}, jetzt={}", show(before), show(after)));
+    let s = kit.scroll(settings::COLORS);
+    let (full, now) = w.stage_heights();
+    r.check("Farbwähler: die Bühne macht Platz, bis er ganz sichtbar ist", s.room() <= 1. && now < full && now >= 100., format!("{} {full} {now}", s.room()));
     shot("color-picker-light.png")?;
     let hex = kit.place(color::HEX);
     let (width, height) = kit.size();
     r.check("Farbauswahl sitzt im Verwaltungsfenster und verdeckt die anderen Regler", picking() && hex.is_some(), "");
     r.check("Farbwähler: rechts vom HEX-Feld Pipette und X", hex.zip(kit.place(("pipette", 0))).zip(kit.place(("verwerfen", 0))).is_some_and(|((h, p), x)| p.x > h.x && x.x > p.x), "");
-    r.check("Farbkreis und HEX-Eingabe bleiben innerhalb der Ansicht", kit.place(color::WHEEL).is_some_and(|r| r.width >= 140.) && hex.is_some_and(|h| h.right() < width - 15. && h.bottom() < height - 86.), "");
+    r.check("Farbkreis und HEX-Eingabe bleiben innerhalb der Ansicht", kit.place(color::WHEEL).is_some_and(|r| r.width >= 140.) && hex.is_some_and(|h| h.right() < width - 15. && h.bottom() < height - 97.), "");
     enter("#GGGGGG");
-    kit.press(settings::COLOR);
+    kit.press(settings::COLOR_APPLY);
     r.check("Ungültige HEX-Eingabe deaktiviert Übernahme und erhält den Entwurf", picking() && color_of(0) == original, "");
     let p = w.panel.borrow().clone().unwrap();
     enter("#FFFFFF");
@@ -494,22 +523,23 @@ fn colors(r: &Report, a: &App) -> Res<()> {
     let disk = on_disk()?;
     r.check("Eine Farb-Vorschau verändert weder Modell noch gespeicherte Farbe", color_of(0) == original && disk.settings.color(disk.groups.first()) == original, "");
     shot("color-editor-draft.png")?;
-    kit.press(settings::COLOR);
+    kit.press(settings::COLOR_APPLY);
     let g = a.state.borrow().groups[0].clone();
-    r.check("Eine freie Farbe gilt gemeinsam für Miniatur und Ordner", g.color.as_deref() == Some("#12A3F0") && g.window_color.as_deref() == Some("#12A3F0"), format!("{:?}/{:?}", g.color, g.window_color));
+    let folder = stored().color_of(Part::Folder, Some(&g));
+    r.check("Getrennt gilt eine freie Farbe nur für die Bubble, nicht für ihren Ordner", g.color.as_deref() == Some("#12A3F0") && folder == original, format!("{:?}/{folder}", g.color));
     run::wait(900.);
-    let back = sys::bounds(w.hwnd());
-    r.check("Nach dem Farbwähler gleitet das Fenster auf Größe und Platz von vorher zurück", same(back, before), format!("vorher={}, nachher={}", show(before), show(back)));
+    let (full, now) = w.stage_heights();
+    r.check("Nach dem Farbwähler ist die Bühne wieder ganz offen", full == now, format!("{full} {now}"));
     resize(760.);
     let s = stored();
     r.check("Anwenden bringt das normale Layout ohne Regleränderung zurück", !picking() && kit.place(("groesse", 1)).is_some() && s.opacity == 0.35 && s.miniature_size == 76., "");
-    w.open_colors(false);
+    w.open_colors(Tint::Bubble);
     run::wait(100.);
     enter("#FF0000");
     key(w.hwnd(), VK_ESCAPE);
     r.check("Esc verwirft nur den Farbentwurf und lässt die Verwaltung geöffnet", !picking() && a.settings_window().is_some() && color_of(0) == "#12A3F0", "");
     run::wait(600.);
-    w.open_colors(false);
+    w.open_colors(Tint::Bubble);
     run::wait(600.);
     enter("#00FF00");
     kit.press(("verwerfen", 0));
@@ -531,22 +561,24 @@ fn general(r: &Report, a: &App) -> Res<()> {
     let w = window();
     let kit = w.kit().clone();
     r.check("Verwaltung verwendet feste dezente Ecken statt eigenem Rundungsregler", stored().app_corner_radius == 8., stored().app_corner_radius);
-    kit.press(settings::SETTINGS);
+    let boxes = || (0..8).filter(|i| kit.place(("haken", *i)).is_some()).collect::<Vec<_>>();
+    kit.press(("reiter", 3));
     run::wait(900.);
-    let boxes: Vec<_> = (0..8).filter_map(|i| kit.place(("haken", i))).collect();
-    r.check("Zahnrad zeigt App-Darstellung und allgemeine Checkboxen", w.scope.get() == Scope::App && boxes.len() == 7, boxes.len());
-    let (circle, field) = (at(settings::MODE_COLOR), at(settings::THEME));
-    r.check("Modusfarbe sitzt als runder Kreis links neben dem Farbmodus", circle.right() <= field.x + 0.01, "");
-    kit.send(settings::THEME, Event::Down(0., 0.));
-    run::wait(700.);
-    let item = kit.place(("farbmodus", 1000));
-    r.check("Farbmodus-Menü wächst verbunden aus der Pille", kit.list_open() && item.is_some_and(|i| near(i.y, field.bottom() + 2., 2.) && near(i.x, circle.x + 4., 1.5)), format!("{item:?}"));
-    shot("mode-list.png")?;
-    kit.close_list(true);
+    r.check("Start & Desktop zeigt seine Schalter und klappt die Bühne ein", w.scope.get() == Scope::Start && boxes() == [0, 1, 2, 3] && w.stage_heights().1 == 0. && kit.place(("buehne", 0)).is_none(), format!("{:?}", boxes()));
+    shot("start-settings.png")?;
+    kit.press(("reiter", 4));
+    run::wait(500.);
+    r.check("Daten zeigt Sicherung, Ordner und Diagnose", w.scope.get() == Scope::Data && [0, 1, 4, 5, 7].iter().all(|i| kit.place(("werkzeug", *i)).is_some()), "");
+    shot("data-settings.png")?;
+    kit.press(("gruppe", 1));
     run::wait(600.);
-    r.check("Farbmodus-Menü fährt wieder ein", kit.place(("farbmodus", 1000)).is_none(), "");
-    r.check("Farbmodus steht weiter rechts (etwa ab der Seitenmitte)", circle.x - w.pane().x >= 190., "");
-    r.check("Einstellungen: erst App-Farbe und Farbmodus, dann Allgemein, dann Transparenz", at(settings::COLOR).y < boxes[0].y && boxes.windows(2).all(|b| b[0].y < b[1].y) && at(("transparenz", 0)).y > boxes[6].y, "");
+    r.check("Eine Bubble auszuwählen führt zurück auf die Bühne", w.scope.get() == Scope::Bubble && w.selected.get() == Some(first().1) && kit.place(("buehne", 0)).is_some(), "");
+    kit.press(("gruppe", 0));
+    kit.press(("buehne", 2));
+    run::wait(600.);
+    r.check("Klick auf das Fenster in der Bühne öffnet seine Regler", w.scope.get() == Scope::Window && boxes() == [4, 6] && kit.place(settings::MODE_COLOR).is_some(), format!("{:?}", boxes()));
+    let choice: Vec<_> = (0..3).map(|i| at((settings::THEME, i))).collect();
+    r.check("Farbmodus zeigt alle drei Werte nebeneinander", choice.windows(2).all(|c| near(c[0].right(), c[1].x, 0.5) && c[0].y == c[1].y), "");
     // Die Sprache: der Schalter zeigt das Ziel, ein Klick schaltet das ganze Fenster um und merkt es sich.
     kit.press(settings::LANGUAGE);
     run::wait(1000.);
@@ -556,10 +588,11 @@ fn general(r: &Report, a: &App) -> Res<()> {
     run::wait(1000.);
     r.check("Sprachschalter stellt alles wieder auf Deutsch", !english() && stored().language.as_deref() == Some("de"), "");
     r.check("Einsammeln neu angelegter Verknüpfungen ist standardmäßig an, automatisches Schließen aus", stored().collect_desktop_duplicates && !stored().auto_close_folders && stored().auto_close_seconds == 5, "");
+    kit.press(("buehne", 1));
+    run::wait(500.);
+    r.check("Klick auf den Ordner in der Bühne öffnet seine Regler", w.scope.get() == Scope::Folder && boxes() == [5], format!("{:?}", boxes()));
     kit.press(("haken", 5));
     run::wait(50.);
-    let (minus, plus, reset) = (at(("sekunde", 0)), at(("sekunde", 1)), at(("zuruecksetzen", 0)));
-    r.check("„Farben zurücksetzen“ ist genau so breit wie der Sekunden-Regler darüber", near(minus.x, reset.x, 1.) && near(plus.right(), reset.right(), 1.), "");
     kit.press(("sekunde", 1));
     run::wait(50.);
     r.check("Sekunden lassen sich stellen, wenn das automatische Schließen an ist", stored().auto_close_folders && stored().auto_close_seconds == 6, stored().auto_close_seconds);
@@ -574,26 +607,46 @@ fn general(r: &Report, a: &App) -> Res<()> {
     run::wait(50.);
     r.check("und wieder verringern", stored().extra_pages == 3, stored().extra_pages);
     r.check("Automatisches Schließen wieder aus", !stored().auto_close_folders && stored().auto_close_seconds == 5, "");
-    let slider: Id = ("transparenz", 0);
-    let shown = || kit.tween(slider, "wert").map_or(0., |t| t.value());
-    r.check("Transparenz in den Einstellungen: durchgehende Linie, Prozent zunächst unsichtbar", shown() == 0. && at(slider).width > w.pane().width - 1., "");
-    let value = (1. - stored().app_opacity) * 100.;
-    slide(slider, value + 1.);
-    run::wait(250.);
-    r.check("Beim Verschieben erscheint die Prozentzahl rechts neben „Transparenz“", shown() > 0.9 || !look::animations(&stored()), shown());
-    run::wait(1600.);
-    r.check("Nach dem Loslassen blendet die Prozentzahl wieder aus", shown() < 0.05, shown());
-    slide(slider, value);
-    r.check("Einstellungen verbergen die Ansichtsreiter", kit.place(("reiter", 1)).is_none(), "");
-    kit.press(("zurueck", 0));
-    run::wait(700.);
-    r.check("Zurück führt zur Miniatur mit beiden Ansichtsreitern", w.scope.get() == Scope::Bubbles && kit.place(("reiter", 1)).is_some() && kit.place(("reiter", 2)).is_some(), "");
-    kit.press(settings::SETTINGS);
-    run::wait(60.);
-    kit.press(settings::SETTINGS);
-    run::wait(700.);
-    r.check("Erneuter Zahnrad-Klick verlässt die Einstellungen", w.scope.get() == Scope::Bubbles, "");
+    kit.press(("reiter", 0));
+    run::wait(500.);
+    r.check("Die Reiter führen zurück zur Bubble", w.scope.get() == Scope::Bubble && boxes().is_empty(), "");
     let _ = a;
+    Ok(())
+}
+/// Bubble und Ordner: getrennt jedes für sich, verbunden gemeinsam
+fn chain(r: &Report, a: &App) -> Res<()> {
+    let w = window();
+    let kit = w.kit().clone();
+    let old = a.state.borrow().clone();
+    r.check("Die Kette liegt in der Bühne zwischen Bubble und Ordner", at(("buehne", 0)).right() <= at(stage::LINK).center().0 && at(stage::LINK).center().0 <= at(("buehne", 1)).x, "");
+    r.check("Die Bühne zeigt das Hintergrundbild", w.stage.has_wall() || sys::high_contrast(), "");
+    slide(("rundung", 1), 40.);
+    let s = stored();
+    r.check("Getrennt ändert ein Regler nur sein Teil", !s.link_folder && s.corner_roundness == 40. && s.style(Part::Folder).roundness == old.settings.corner_roundness, "");
+    w.select_scope(Scope::Folder);
+    run::wait(400.);
+    slide(("transparenz", 2), 70.);
+    slide(("rundung", 2), 10.);
+    shot("stage-separate.png")?;
+    kit.press(stage::LINK);
+    run::wait(500.);
+    let s = stored();
+    r.check("Verbinden übernimmt die Werte des ausgewählten Ordners", s.link_folder && s.corner_roundness == 10. && near(s.opacity, 0.3, 0.001) && near(s.window_opacity, 0.3, 0.001) && s.folder_style.is_none(), "");
+    let k = s.tile_size / s.miniature_size;
+    slide(("groesse", 2), s.columns as f64 * (s.tile_size + 6.) + 48.);
+    slide(("transparenz", 2), 50.);
+    let n = stored();
+    r.check("Verbunden wachsen beide im gleichen Verhältnis", n.miniature_size > s.miniature_size && near(n.tile_size / n.miniature_size, k, 0.001) && n.opacity == n.window_opacity && near(n.opacity, 0.5, 0.001), "");
+    r.check("Verbindung wird gespeichert", on_disk()?.settings.link_folder, "");
+    shot("stage-linked.png")?;
+    kit.press(stage::LINK);
+    run::wait(500.);
+    let t = stored();
+    r.check("Trennen lässt das Aussehen, wie es ist", !t.link_folder && t.style(Part::Folder) == t.style(Part::Bubble) && t.opacity == t.window_opacity && t.tile_size == n.tile_size, "");
+    *a.state.borrow_mut() = old;
+    a.apply_appearance();
+    w.select_scope(Scope::Bubble);
+    run::wait(400.);
     Ok(())
 }
 fn surface(hex: &str) -> bool {
@@ -605,16 +658,13 @@ fn mode_editor() {
     run::wait(600.);
 }
 fn theme(i: usize) {
-    let kit = window().kit().clone();
-    kit.send(settings::THEME, Event::Down(0., 0.));
-    run::wait(60.);
-    kit.press(("farbmodus", 1000 + i));
+    window().kit().press((settings::THEME, i));
     run::wait(500.);
 }
 fn modes(r: &Report, a: &App) -> Res<()> {
     let w = window();
     let kit = w.kit().clone();
-    kit.press(settings::SETTINGS);
+    w.select_scope(Scope::Window);
     run::wait(600.);
     theme(1);
     r.check("Farbmodus neben App-Farbe schaltet die Anwendung dunkel", stored().theme == "Dark" && look().dark, "");
@@ -625,7 +675,7 @@ fn modes(r: &Report, a: &App) -> Res<()> {
     r.check("Akzentfarbe färbt den App-Hintergrund nicht ein", pixel(300., 20.) == ground, "");
     set(|s| s.app_color = accent.clone());
     a.apply_appearance();
-    w.open_colors(false);
+    w.open_colors(Tint::Accent);
     enter("#FF730F");
     let want = Rgba::parse("#FF730F");
     let near_accent = |c: Rgba| (c.r, c.g, c.b) == (want.r, want.g, want.b);
@@ -642,12 +692,12 @@ fn modes(r: &Report, a: &App) -> Res<()> {
     run::wait(600.);
     mode_editor();
     enter("invalid");
-    kit.press(settings::MODE_APPLY);
+    kit.press(settings::COLOR_APPLY);
     r.check("Ungültige Modusfarbe verhindert Anwenden", picking() && stored().dark_mode_color.is_none(), "");
     enter("#FFF0D0");
     r.check("Modus-Vorschau aktualisiert Editorfläche und Text gemeinsam", surface("#FFF0D0") && (look().ink.r, look().ink.g, look().ink.b) == (0, 0, 0), "");
     enter("#16324F");
-    kit.press(settings::MODE_APPLY);
+    kit.press(settings::COLOR_APPLY);
     run::wait(600.);
     let s = stored();
     r.check("Dunkle Modusfarbe färbt Steuerelemente und bleibt von App-Farbe und Hell getrennt", s.dark_mode_color.as_deref() == Some("#16324F") && s.light_mode_color.is_none() && s.app_color == accent && on_disk()?.settings.dark_mode_color.as_deref() == Some("#16324F"), "");
@@ -655,7 +705,7 @@ fn modes(r: &Report, a: &App) -> Res<()> {
     theme(0);
     mode_editor();
     enter("#FFE8D6");
-    kit.press(settings::MODE_APPLY);
+    kit.press(settings::COLOR_APPLY);
     run::wait(600.);
     let s = stored();
     r.check("Helle Modusfarbe wird separat übernommen", s.light_mode_color.as_deref() == Some("#FFE8D6") && s.dark_mode_color.as_deref() == Some("#16324F") && surface("#FFE8D6"), "");
@@ -685,20 +735,24 @@ fn modes(r: &Report, a: &App) -> Res<()> {
     slide(("transparenz", 0), 72.);
     let s = stored();
     r.check("Zahnrad-Transparenz verändert nur die Anwendung", near(s.app_opacity, 0.28, 0.001) && s.opacity == 0.35 && a.state.borrow().groups[0].opacity.is_none(), "");
+    shot("app-settings.png")?;
+    set(|s| s.app_opacity = 0.65);
+    a.apply_appearance();
+    // Im niedrigsten Fenster passt „Start & Desktop“ nicht ganz: Der Balken führt bis zum Ende.
+    let height = sys::bounds(w.hwnd()).height / kit.scale();
+    w.select_scope(Scope::Start);
+    resize(560.);
+    run::wait(500.);
     let page = w.page_id();
     let room = kit.scroll(page).room();
     kit.scroll_to(page, room);
     run::wait(250.);
-    let (line, view) = (w.line.get(), kit.scroll(page).view);
-    r.check("Scrollbar läuft auf dem Trennstrich bis zu den Werkzeugen", room > 0. && line.active == Some(page) && near(line.top + line.length, view.bottom(), 2.), format!("Griffende={:.1}, Sichtbereich={:.1}", line.top + line.length, view.bottom()));
-    shot("app-settings-end.png")?;
-    kit.scroll_to(page, 0.);
-    run::wait(60.);
-    shot("app-settings.png")?;
-    set(|s| s.app_opacity = 0.65);
-    a.apply_appearance();
-    let (gear, bar) = (at(settings::SETTINGS), at(("messleiste", 0)));
-    r.check("Einstellungen stehen unten rechts neben Tracking", gear.x > bar.right() && near(gear.center().1, bar.center().1, 1.), "");
+    let (bar, view) = (at(("rollbalken", 0)), kit.scroll(page).view);
+    r.check("Rollbalken läuft neben der Seite bis zu ihrem Ende", room > 0. && near(bar.bottom(), view.bottom(), 2.), format!("Griffende={:.1}, Sichtbereich={:.1}", bar.bottom(), view.bottom()));
+    shot("start-settings-end.png")?;
+    resize(height);
+    w.select_scope(Scope::Window);
+    run::wait(500.);
     Ok(())
 }
 fn linking(r: &Report, a: &App) -> Res<()> {
@@ -712,56 +766,46 @@ fn linking(r: &Report, a: &App) -> Res<()> {
     kit.press(("haken", 6));
     run::wait(60.);
     r.check("Farbkopplung übernimmt die ausgewählte Bubble für alle und hält die App separat", stored().link_bubble_colors && color_of(0) == "#12A3F0" && color_of(1) == "#12A3F0" && stored().app_color == accent, "");
-    w.select_scope(Scope::Bubbles);
+    w.select_scope(Scope::Bubble);
     run::wait(600.);
-    w.open_colors(false);
+    w.open_colors(Tint::Bubble);
     enter("#00AA99");
-    kit.press(settings::COLOR);
+    kit.press(settings::COLOR_APPLY);
     r.check("Gekoppelte Farbauswahl erreicht auch andere Bubbles", color_of(0) == "#00AA99" && color_of(1) == "#00AA99", "");
     run::wait(600.);
-    w.select_scope(Scope::App);
+    w.select_scope(Scope::Window);
     run::wait(600.);
     kit.press(("haken", 6));
     run::wait(60.);
-    w.select_scope(Scope::Bubbles);
+    w.select_scope(Scope::Bubble);
     run::wait(600.);
-    w.open_colors(false);
+    w.open_colors(Tint::Bubble);
     enter("#FF0000");
-    kit.press(settings::COLOR);
+    kit.press(settings::COLOR_APPLY);
     r.check("Ohne Kopplung bleibt eine neue Farbe auf die gewählte Bubble begrenzt", color_of(0) == "#FF0000" && color_of(1) == "#00AA99", format!("{} {}", color_of(0), color_of(1)));
     run::wait(600.);
-    w.select_scope(Scope::App);
+    w.select_scope(Scope::Window);
     run::wait(600.);
     kit.press(("zuruecksetzen", 0));
     run::wait(300.);
     let s = a.state.borrow().clone();
     r.check("Farben zurücksetzen löscht alle eigenen Bubble-Farben", s.groups.iter().all(|g| g.color.is_none() && g.window_color.is_none()) && s.settings.app_color == BubbleSettings::default().app_color, "");
-    w.select_scope(Scope::Bubbles);
+    w.select_scope(Scope::Bubble);
     run::wait(600.);
     Ok(())
 }
-fn glass_menu(r: &Report, a: &App) -> Res<()> {
+fn glass_choice(r: &Report, a: &App) -> Res<()> {
     let w = window();
     let kit = w.kit().clone();
-    r.check("Miniatur enthält die Glaswahl", kit.place(settings::GLASS).is_some() && kit.place(settings::THEME).is_none(), "");
-    kit.send(settings::GLASS, Event::Down(0., 0.));
-    run::wait(800.);
-    r.check("Glas-Menü fährt weich auf und zeigt danach alle Einträge", kit.list_open() && (0..3).all(|i| kit.place(("glas", 1000 + i)).is_some()), "");
-    shot("glass-list.png")?;
-    kit.press(("glas", 1001));
-    run::wait(500.);
-    r.check("Glas-Menü übernimmt „Matt“ und schließt", stored().glass == 0.85 && !kit.list_open() && kit.place(("glas", 1000)).is_none(), stored().glass);
-    slide(("rundung", 0), 18.);
+    r.check("Bubble enthält die Glaswahl mit drei Arten", (0..3).all(|i| kit.place((settings::GLASS, i)).is_some()) && kit.place((settings::GLASS, 3)).is_none() && kit.place((settings::THEME, 0)).is_none(), "");
+    kit.press((settings::GLASS, 1));
+    run::wait(300.);
+    r.check("„Matt“ gilt sofort, getrennt nur für die Bubble", stored().glass == 0.85 && stored().style(Part::Folder).glass != 0.85, stored().glass);
+    slide(("rundung", 1), 18.);
     let s = stored();
-    r.check("Gemeinsame Rundung skaliert Miniatur und Ordner proportional", near(s.bubble_corner_radius, 76. * 0.18, 0.001) && s.corner_roundness == 18., "");
-    shot("handover-before.png")?;
-    w.select_scope(Scope::Window);
-    let ghost = w.ghost.borrow().is_some();
-    run::wait(60.);
-    shot("handover-mid.png")?;
-    r.check("Miniatur zu Ordner zeigt zuerst das Bild der alten Seite, das dann ausblendet", ghost || !look::animations(&s), "");
-    run::wait(700.);
-    r.check("Miniatur zu Ordner blendet erst aus und dann die neue Seite ein", w.ghost.borrow().is_none(), "");
+    r.check("Rundung skaliert mit der Bubble", near(s.bubble_corner_radius, 76. * 0.18, 0.001) && s.corner_roundness == 18., "");
+    w.select_scope(Scope::Folder);
+    run::wait(600.);
     let _ = a;
     Ok(())
 }
@@ -770,48 +814,30 @@ fn folder_tab(r: &Report, a: &App) -> Res<()> {
     let kit = w.kit().clone();
     slide(("transparenz", 2), 37.);
     let s = stored();
-    r.check("Ordnertransparenz gilt gemeinsam und unabhängig von App und Miniatur", near(s.window_opacity, 0.63, 0.001) && s.opacity == 0.35 && kit.place(settings::GLASS).is_none() && kit.place(("rundung", 0)).is_none(), "");
+    r.check("Ordnertransparenz ist unabhängig von App und Bubble", near(s.window_opacity, 0.63, 0.001) && s.opacity == 0.35 && kit.place((settings::GLASS, 3)).is_some(), "");
+    let small = at(("buehne", 1));
     slide(("groesse", 2), 432.);
-    let expected = w.footprint();
-    r.check("Größenregler verändert die Vorschau direkt im Maßstab 1 zu 3", near(expected.width, 432., 0.01) && near(w.preview_scale(), 1. / 3., 1e-9), expected.width);
-    let before = sys::bounds(w.hwnd());
-    kit.press(settings::SCALE);
-    run::wait(60.);
-    kit.press(settings::SCALE); // Doppelklick: der zweite verfällt.
-    run::wait(1400.);
-    let large = sys::bounds(w.hwnd());
-    let work = sys::monitor_at(large.center().0, large.center().1).work;
-    let ((sw, sh), v) = (w.stage(1.), w.folder_view());
-    r.check("1:1 erweitert das Fenster nach rechts und unten, bis der Ordner ganz zu sehen ist", w.whole.get() && (sw <= v.width + 1. || large.width >= work.width - 1.) && (sh <= v.height + 1. || large.height >= work.height - 1.) && (large.x == before.x || large.right() >= work.right() - 1.), format!("vorher={}, 1:1={}", show(before), show(large)));
-    r.check("Originalvorschau hat echte Ordnermaße ohne Verkleinerung", w.preview_scale() == 1. && w.footprint() == expected, "");
-    shot("window-preview-actual-size.png")?;
-    kit.press(settings::SCALE);
-    run::wait(1400.);
-    r.check("Vorschau lässt sich ohne Änderung der echten Ordnergröße zurück auf 1 zu 3 schalten", !w.whole.get() && w.footprint() == expected, "");
-    let small = sys::bounds(w.hwnd());
-    r.check("Zurück auf 1:3 gleitet das Fenster genau an Platz und Größe von vorher", same(small, before), format!("vorher={}, zurück={}", show(before), show(small)));
-    kit.press(settings::SCALE);
-    run::wait(1400.);
-    w.select_scope(Scope::Bubbles);
-    run::wait(900.);
-    let left = sys::bounds(w.hwnd());
-    r.check("Von 1:1 direkt zur Miniatur gleitet das Fenster ebenfalls zurück", same(left, before), show(left));
-    w.select_scope(Scope::Window);
-    run::wait(900.);
-    r.check("Passt 1:3 schon, bleibt das Fenster beim Wechsel in den Ordner-Tab gleich", sys::bounds(w.hwnd()).height == left.height, "");
-    w.select_scope(Scope::Bubbles);
-    run::wait(600.);
-    resize(510.);
-    w.select_scope(Scope::Window);
-    run::wait(900.);
-    r.check("Passt 1:3 nicht, wächst das Fenster im Ordner-Tab genau so weit nach unten", kit.scroll(settings::FOLDER).room() <= 1. && !w.whole.get(), kit.scroll(settings::FOLDER).room());
+    run::wait(100.);
+    let expected = geometry::folder(&stored());
+    r.check("Größenregler verändert den Ordner auf der Bühne sofort", near(expected.width, 432., 0.01) && at(("buehne", 1)).width > small.width, expected.width);
+    // In jeder erlaubten Größe bleiben die drei Teile getrennt und ganz auf der Bühne.
+    let mut fits = true;
+    for (height, bubble, tile) in [(560., 144., 160.), (560., 48., 76.), (760., 144., 160.), (900., 144., 76.)] {
+        resize(height);
+        let set = BubbleSettings { miniature_size: bubble, tile_size: tile, ..stored() };
+        let (width, full) = (kit.size().0, w.stage_heights().0);
+        let l = stage::Layout::new(&set, width, full);
+        let all = [l.bubble, l.folder, l.window].map(stage::target);
+        fits &= all.iter().all(|r| r.x >= 0. && r.y >= 0. && r.right() <= width && r.bottom() <= full) && all[0].right() < all[1].x && all[1].right() < all[2].x;
+    }
+    r.check("Bubble, Ordner und Fenster passen in jeder Größe nebeneinander auf die Bühne", fits, "");
     resize(760.);
     shot("window-settings.png")?;
     w.close();
     r.check("Schließen entfernt das Verwaltungsfenster", a.settings().is_none(), "");
     let f = open(0).ok_or_else(|| Fault::operation("Ordner fehlt."))?;
     let b = sys::bounds(f.hwnd());
-    r.check("Live-Vorschau entspricht der echten Rasterhöhe und -breite", near(b.width / f.scale.get(), expected.width, 2.) && near(b.height / f.scale.get(), expected.height, 2.), show(b));
+    r.check("Die Vorschau entspricht der echten Rasterhöhe und -breite", near(b.width / f.scale.get(), expected.width, 2.) && near(b.height / f.scale.get(), expected.height, 2.), show(b));
     let p = f.pixels().unwrap();
     let one = alpha(&p, p.width / 2, p.height - 8);
     let g = open(1).unwrap();
@@ -839,7 +865,8 @@ fn folder_glass(r: &Report, a: &App) -> Res<()> {
     let f = open(0).unwrap();
     r.check("Ordner verwendet eine transparente Alpha-Fläche", style(f.hwnd()).1 & WS_EX_LAYERED.0 != 0, "");
     r.check("Ordner-Außenecken sind tatsächlich transparent gerendert", corners_clear(&f.pixels().unwrap(), 1), "");
-    set(|s| s.glass = 0.45);
+    // Ohne eigene Werte folgt der Ordner der Bubble, wie in Ständen aus älteren Versionen.
+    set(|s| (s.folder_style, s.glass) = (None, 0.45));
     a.apply_appearance();
     let clear = bottom_alpha();
     set(|s| s.glass = 0.85);
@@ -848,24 +875,24 @@ fn folder_glass(r: &Report, a: &App) -> Res<()> {
     r.check("Klar und Matt unterscheiden sich sichtbar im gerenderten Material", matte as i32 - clear as i32 > 30, format!("Klar-Alpha={clear}, Matt-Alpha={matte}"));
     a.show_settings();
     let w = window();
-    w.select_scope(Scope::Window);
+    w.select_scope(Scope::Folder);
     run::wait(600.);
     let kit = w.kit().clone();
     let (opacity, mini) = (stored().window_opacity, stored().opacity);
-    let (frost, scale) = (at(("milchglas", 0)), at(settings::SCALE));
-    r.check("Milchglas sitzt links neben dem Maßstab mit gleicher Höhe", !stored().frosted_folders && frost.x < scale.x && near(frost.y, scale.y, 1.), "");
-    kit.press(("milchglas", 0));
+    let moves = || {
+        slide(("transparenz", 2), 80.);
+        stored().window_opacity != opacity
+    };
+    kit.press((settings::GLASS, 3));
     run::wait(100.);
-    r.check("Milchglas blendet die gesamte Transparenzzeile aus", stored().frosted_folders && kit.place(("transparenz", 2)).is_none() && stored().window_opacity == opacity && stored().opacity == mini, "");
-    let frost = at(("milchglas", 0));
-    let c = pixel(frost.x + 8., frost.center().1);
-    r.check("Der Milchglas-Knopf wird grün", near(c.r as f64, 8., 3.) && near(c.g as f64, 127., 3.) && near(c.b as f64, 75., 3.), format!("{c:?}"));
-    r.check("Milchglas-Auswahl wird ohne Änderung der normalen Transparenz gespeichert", on_disk()?.settings.frosted_folders && on_disk()?.settings.window_opacity == opacity, "");
+    r.check("Milchglas ist die vierte Glasart des Ordners und sperrt seine Transparenz", stored().frosted_folders && !moves() && stored().opacity == mini, "");
+    r.check("Milchglas wird ohne Änderung der normalen Transparenz gespeichert", on_disk()?.settings.frosted_folders && on_disk()?.settings.window_opacity == opacity, "");
     shot("frosted-folder-settings.png")?;
-    kit.press(("milchglas", 0));
+    kit.press((settings::GLASS, 1));
     run::wait(100.);
-    r.check("Ausschalten stellt die ursprüngliche Ordnertransparenz im Regler wieder her", kit.place(("transparenz", 2)).is_some() && stored().window_opacity == opacity, "");
-    kit.press(("milchglas", 0));
+    r.check("Eine andere Glasart stellt die ursprüngliche Ordnertransparenz wieder her", !stored().frosted_folders && stored().window_opacity == opacity && moves(), "");
+    set(|s| (s.folder_style, s.window_opacity, s.frosted_folders) = (None, opacity, true));
+    a.apply_appearance();
     run::wait(100.);
     let place = sys::bounds(w.hwnd());
     sys::place(w.hwnd(), place.x + 40., place.y + 24.);
@@ -921,13 +948,18 @@ fn folder_glass(r: &Report, a: &App) -> Res<()> {
 /// Glaslinse: bricht an den Kanten, lässt die Mitte stehen und verändert ohne Stärke nichts an der Form.
 fn liquid(r: &Report, a: &App) -> Res<()> {
     let kit = window().kit().clone();
-    window().select_scope(Scope::Bubbles);
-    run::wait(600.);
-    kit.send(settings::GLASS, Event::Down(0., 0.));
-    run::wait(60.);
-    kit.press(("glas", 1002));
-    run::wait(400.);
-    r.check("Liquid einschalten zeigt den Regler für die Stärke", stored().liquid_glass && kit.place(("staerke", 0)).is_some(), "");
+    for (scope, part) in [(Scope::Bubble, Part::Bubble), (Scope::Folder, Part::Folder)] {
+        window().select_scope(scope);
+        run::wait(600.);
+        let slider = ("staerke", 1 + (part == Part::Folder) as usize);
+        let before = stored().style(part).strength;
+        slide(slider, 33.);
+        let locked = stored().style(part).strength == before;
+        kit.press((settings::GLASS, 2));
+        run::wait(200.);
+        slide(slider, 50.);
+        r.check("Liquid einschalten gibt den Regler für die Stärke frei", locked && stored().style(part).liquid && stored().style(part).strength == 0.5, format!("{part:?}"));
+    }
     shot("liquid-settings.png")?;
     window().close();
     let b = bubble(0);
@@ -944,7 +976,7 @@ fn liquid(r: &Report, a: &App) -> Res<()> {
     r.check("Liquid-Ordner hat saubere Ecken", corners_clear(&f.pixels().unwrap(), 1), "");
     a.close_flyout();
     quiet();
-    set(|s| s.liquid_glass = false);
+    set(|s| (s.liquid_glass, s.folder_style) = (false, None));
     a.apply_appearance();
     r.check("Liquid aus entfernt die Linse", !bubble(0).has_lens(), "");
     // Rechenweg an einem gemalten Muster
@@ -954,7 +986,7 @@ fn liquid(r: &Report, a: &App) -> Res<()> {
         let c = if (x / 10 + y / 10) % 2 == 0 { 230 } else { 30 };
         v.copy_from_slice(&[c, (x * 255 / 320) as u8, (y * 255 / 240) as u8, 255]);
     }
-    let options = look::liquid(&BubbleSettings { liquid_glass: true, liquid_strength: 0.5, ..Default::default() }, None, 30., 1.);
+    let options = look::liquid(&BubbleSettings { liquid_glass: true, liquid_strength: 0.5, ..Default::default() }, Part::Bubble, None, 30., 1.);
     let lens = glass::render(&glass::prepare(&p, 1., 0., 0.), 60., 40., 200, 160, &options, 1.);
     let half = glass::render(&glass::prepare(&p, 1., 0., 0.), 60., 40., 200, 160, &options, 0.5);
     r.check("Liquid Glass rechnet volle und halbe Auflösung für dieselbe Fläche", lens.width == 200 && half.width == 100, format!("{}/{}", lens.width, half.width));
@@ -963,7 +995,7 @@ fn liquid(r: &Report, a: &App) -> Res<()> {
 fn miniature(r: &Report, a: &App) -> Res<()> {
     a.show_settings();
     let w = window();
-    w.select_scope(Scope::Bubbles);
+    w.select_scope(Scope::Bubble);
     run::wait(600.);
     slide(("transparenz", 1), 82.);
     let s = stored();
@@ -973,7 +1005,7 @@ fn miniature(r: &Report, a: &App) -> Res<()> {
     slide(("groesse", 1), 120.);
     let s = stored();
     r.check("Miniatur-Größenregler skaliert alle Desktop-Bubbles und ihre Rundung", a.bubbles().iter().all(|b| near(b.window_bounds().width / sys::scale(b.hwnd()), 148., 1.)) && near(s.bubble_corner_radius, 120. * 0.18, 0.001), "");
-    set(|s| (s.opacity, s.window_opacity, s.miniature_size, s.tile_size, s.corner_roundness) = (0.35, 0.35, 76., 116., 14.));
+    set(|s| (s.opacity, s.window_opacity, s.miniature_size, s.tile_size, s.corner_roundness, s.folder_style) = (0.35, 0.35, 76., 116., 14., None));
     a.apply_appearance();
     window().close();
     run::wait(300.);
@@ -1531,7 +1563,7 @@ fn holding(vk: VIRTUAL_KEY, body: impl FnOnce()) {
 fn keyboard(r: &Report, a: &App) {
     a.show_settings();
     let s = window();
-    s.select_scope(Scope::Bubbles);
+    s.select_scope(Scope::Bubble);
     run::wait(700.);
     let (h, k) = (s.hwnd(), s.kit().clone());
     k.set_focus(None);
@@ -1540,7 +1572,7 @@ fn keyboard(r: &Report, a: &App) {
         for _ in 0..40 {
             if back { holding(VK_SHIFT, || key(h, VK_TAB)) } else { key(h, VK_TAB) }
             // Jeden Abschnitt einzeln neu zeichnen: Die Reihenfolge darf davon nicht abhängen.
-            k.invalidate(1 << (all.len() % 7));
+            k.invalidate(1 << (all.len() % 5));
             k.paint();
             let id = k.focus();
             if all.first() == Some(&id) {
@@ -1552,16 +1584,16 @@ fn keyboard(r: &Report, a: &App) {
     };
     let there = walk(false);
     let names: Vec<&str> = there.iter().flatten().map(|i| i.0).collect();
-    let want = ["schliessen", "gruppe", "gruppe", "reiter", "reiter", "farbe", "glas", "transparenz", "groesse", "rundung", "neu", "messer", "messpfeil", "zahnrad"];
-    r.check("Tabulatortaste geht in der Reihenfolge des Originals durch die Verwaltung", names.len() == want.len() && names.iter().zip(want).all(|(a, b)| *a == b || b.starts_with("mess")), names.join(" "));
+    let want = ["sprache", "schliessen", "buehne", "buehne", "buehne", "kette", "reiter", "reiter", "reiter", "reiter", "reiter", "farbe", "glas", "transparenz", "groesse", "rundung", "gruppe", "gruppe", "neu"];
+    r.check("Tabulatortaste geht von oben nach unten durch die Verwaltung", names == want, names.join(" "));
     k.set_focus(None);
     let mut back = walk(true);
     back.reverse();
     r.check("Umschalt+Tab geht denselben Weg rückwärts", back == there, back.len());
-    k.set_focus(there[4]);
+    k.set_focus(Some(("reiter", 1)));
     key(h, VK_RETURN);
-    r.check("Enter betätigt den ausgewählten Knopf", s.scope.get() == Scope::Window, "");
-    s.select_scope(Scope::App);
+    r.check("Enter betätigt den ausgewählten Knopf", s.scope.get() == Scope::Folder, "");
+    s.select_scope(Scope::Window);
     run::wait(700.);
     let blur = stored().blur;
     k.set_focus(Some(("haken", 4)));
@@ -1572,28 +1604,15 @@ fn keyboard(r: &Report, a: &App) {
     let changed = stored().blur != blur;
     key(h, if blur { VK_ADD } else { VK_SUBTRACT });
     r.check("Kästchen: Leertaste schaltet, Plus und Minus setzen, Enter nicht", same && changed && stored().blur == blur, format!("{same} {changed}"));
-    k.set_focus(Some(settings::THEME));
+    k.set_focus(Some((settings::THEME, 0)));
     k.paint();
-    key(h, VK_F4);
-    k.paint();
-    let opened = k.list_open();
-    key(h, VK_DOWN);
-    k.paint();
-    let kept = stored().theme == "Light";
-    key(h, VK_ESCAPE);
-    k.paint();
-    r.check("Offene Auswahlliste nimmt die Pfeiltasten an, Esc verwirft", opened && kept && !k.list_open() && stored().theme == "Light" && !k.closed.get(), format!("{opened} {kept}"));
-    run::wait(400.);
-    k.paint();
-    key(h, VK_F4);
-    k.paint();
-    key(h, VK_DOWN);
-    key(h, VK_RETURN);
+    key(h, VK_RIGHT);
     run::wait(600.);
-    let dark = stored().theme == "Dark";
-    set(|s| s.theme = "Light".into());
-    a.apply_settings();
-    r.check("Enter übernimmt den Eintrag der Auswahlliste", dark && !window().kit().list_open(), stored().theme);
+    k.paint();
+    let dark = stored().theme == "Dark" && k.focus() == Some((settings::THEME, 1));
+    key(h, VK_LEFT);
+    run::wait(600.);
+    r.check("Pfeiltasten wechseln zwischen den Werten einer Auswahl", dark && stored().theme == "Light" && k.focus() == Some((settings::THEME, 0)), stored().theme);
     let count = a.state.borrow().groups.len();
     reply("Neue Gruppe", "Tastatur", true, "");
     holding(VK_CONTROL, || key(h, VK_N));
@@ -1671,7 +1690,7 @@ fn readers(r: &Report, a: &App) -> Res<()> {
     use std::sync::{Arc, Mutex};
     let note = |x: &Result<(), String>| x.as_ref().err().cloned().unwrap_or_default();
     a.show_settings();
-    window().select_scope(Scope::Bubbles);
+    window().select_scope(Scope::Bubble);
     run::wait(700.);
     let h = Wire::new(window().hwnd());
     // Verwaltung: Namen, Arten, Werte
@@ -1686,47 +1705,52 @@ fn readers(r: &Report, a: &App) -> Res<()> {
     let list = names.lock().unwrap().clone();
     let has = |n: &str, k: UIA_CONTROLTYPE_ID| list.contains(&(n.into(), k.0));
     let (button, slider) = (UIA_ButtonControlTypeId, UIA_SliderControlTypeId);
-    let whole = ["Verwaltung schließen", "Werkzeuge", "Meine Projekte", "Miniatur", "Ordner", "Ändern", "Neu", "Verbrauchsmessung ausklappen", "Verbrauchsmessung ein- oder ausklappen", "Einstellungen"].iter().all(|n| has(n, button))
-        && ["Transparenz · Miniatur", "Größe", "Eckenrundung"].iter().all(|n| has(n, slider))
-        && has("Glas", UIA_ComboBoxControlTypeId)
-        && has("Aussehen", UIA_TextControlTypeId);
-    r.check("Bildschirmleser sieht die Verwaltung mit den Namen des Originals", done.is_ok() && whole && list.iter().all(|(n, _)| !n.is_empty()), format!("{} Elemente {}", list.len(), note(&done)));
+    let item = UIA_ListItemControlTypeId;
+    let whole = ["Verwaltung schließen", "Werkzeuge", "Meine Projekte", "Bubble bearbeiten", "Ordner bearbeiten", "Fenster bearbeiten", "Farbe ändern", "Neu"].iter().all(|n| has(n, button))
+        && ["Transparenz · Bubble", "Größe · Bubble", "Eckenrundung · Bubble"].iter().all(|n| has(n, slider))
+        && ["Bubble", "Ordner", "Fenster", "Start & Desktop", "Daten", "Glas: Klar", "Glas: Matt", "Glas: Liquid"].iter().all(|n| has(n, item))
+        && has("Bubble und Ordner verbinden", UIA_CheckBoxControlTypeId);
+    r.check("Bildschirmleser sieht die Verwaltung mit sprechenden Namen", done.is_ok() && whole && list.iter().all(|(n, _)| !n.is_empty()), format!("{} Elemente {}", list.len(), note(&done)));
     let w = h.clone();
     let old = stored();
     let done = finish(reader(move |u| unsafe {
-        let s = u.find(w.hwnd(), "Transparenz · Miniatur")?.GetCurrentPatternAs::<IUIAutomationRangeValuePattern>(UIA_RangeValuePatternId)?;
+        let s = u.find(w.hwnd(), "Transparenz · Bubble")?.GetCurrentPatternAs::<IUIAutomationRangeValuePattern>(UIA_RangeValuePatternId)?;
         s.SetValue(40.)?;
         if s.CurrentValue()? != 40. { Err(windows::Win32::Foundation::E_FAIL.into()) } else { Ok(()) }
     }));
     r.check("Bildschirmleser stellt einen Regler", done.is_ok() && near(stored().opacity, 0.6, 0.001), format!("{} {}", stored().opacity, note(&done)));
     let w = h.clone();
     let done = finish(reader(move |u| unsafe {
-        let c = u.find(w.hwnd(), "Glas")?;
-        c.GetCurrentPatternAs::<IUIAutomationExpandCollapsePattern>(UIA_ExpandCollapsePatternId)?.Expand()?;
+        let c = u.find(w.hwnd(), "Glas: Matt")?.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?;
+        c.Select()?;
         std::thread::sleep(std::time::Duration::from_millis(600));
-        u.find(w.hwnd(), "Matt")?.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?.Select()?;
-        std::thread::sleep(std::time::Duration::from_millis(600));
-        let text = c.GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)?.CurrentValue()?;
-        if text == "Matt" { Ok(()) } else { Err(windows::core::Error::new(windows::Win32::Foundation::E_FAIL, text.to_string())) }
+        let c = u.find(w.hwnd(), "Glas: Matt")?.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?;
+        if c.CurrentIsSelected()?.as_bool() { Ok(()) } else { Err(windows::Win32::Foundation::E_FAIL.into()) }
     }));
     r.check("Bildschirmleser wählt aus einer Liste", done.is_ok() && stored().glass == 0.85, note(&done));
     let w = h.clone();
     let done = finish(reader(move |u| unsafe {
-        u.press(w.hwnd(), "Einstellungen")?;
-        std::thread::sleep(std::time::Duration::from_millis(900));
+        let tab = |name: &str| {
+            u.find(w.hwnd(), name)?.GetCurrentPatternAs::<IUIAutomationSelectionItemPattern>(UIA_SelectionItemPatternId)?.Select()?;
+            std::thread::sleep(std::time::Duration::from_millis(700));
+            windows::core::Result::Ok(())
+        };
+        tab("Fenster")?;
         let c = u.find(w.hwnd(), "Hintergrund weichzeichnen")?.GetCurrentPatternAs::<IUIAutomationTogglePattern>(UIA_TogglePatternId)?;
         let before = c.CurrentToggleState()?;
         c.Toggle()?;
         std::thread::sleep(std::time::Duration::from_millis(500));
+        let same = c.CurrentToggleState()? == before;
+        tab("Ordner")?;
         let e = u.find(w.hwnd(), "Eine Sekunde mehr")?;
-        if c.CurrentToggleState()? == before || e.CurrentIsEnabled()?.as_bool() { Err(windows::Win32::Foundation::E_FAIL.into()) } else { Ok(()) }
+        if same || e.CurrentIsEnabled()?.as_bool() { Err(windows::Win32::Foundation::E_FAIL.into()) } else { Ok(()) }
     }));
-    r.check("Bildschirmleser schaltet ein Kästchen und erkennt gesperrte Knöpfe", done.is_ok() && stored().blur != old.blur, note(&done));
-    window().select_scope(Scope::Bubbles);
+    r.check("Bildschirmleser schaltet einen Schalter und erkennt gesperrte Knöpfe", done.is_ok() && stored().blur != old.blur, note(&done));
+    window().select_scope(Scope::Bubble);
     run::wait(700.);
     let w = h.clone();
     let done = finish(reader(move |u| {
-        u.press(w.hwnd(), "Ändern")?;
+        u.press(w.hwnd(), "Farbe ändern")?;
         std::thread::sleep(std::time::Duration::from_millis(900));
         for name in ["Farbkreis", "Sättigung", "Helligkeit", "HEX-Farbe, sechs Stellen", "Farbe vom Bildschirm aufnehmen", "Farbänderung verwerfen · Esc", "Anwenden"] {
             u.find(w.hwnd(), name)?;
@@ -1735,7 +1759,7 @@ fn readers(r: &Report, a: &App) -> Res<()> {
     }));
     run::wait(700.);
     r.check("Bildschirmleser sieht die Farbauswahl mit den Namen des Originals", done.is_ok(), note(&done));
-    set(|s| (s.opacity, s.glass, s.blur) = (old.opacity, old.glass, old.blur));
+    set(|s| (s.opacity, s.glass, s.blur, s.folder_style) = (old.opacity, old.glass, old.blur, old.folder_style));
     a.apply_settings();
     run::wait(300.);
     // Eingabefenster: Text setzen, bestätigen

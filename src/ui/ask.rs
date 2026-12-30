@@ -63,9 +63,9 @@ impl Owner for Ask {
         let (a, b) = (button_width(u, &no), button_width(u, &yes));
         let x = w - 24. - 8. - b;
         let me = self.clone();
-        u.button(("nein", 0), Rect::new(x - 8. - a, y, a, 36.), &no, None, Skin::Plain, true, "", move || me.over.set(true));
+        u.button(("nein", 0), Rect::new(x - 8. - a, y, a, 36.), &no, Skin::Plain, true, "", move || me.over.set(true));
         let me = self.clone();
-        u.button(("ja", 0), Rect::new(x, y, b, 36.), &yes, None, Skin::Plain, true, "", move || me.accept());
+        u.button(("ja", 0), Rect::new(x, y, b, 36.), &yes, Skin::Plain, true, "", move || me.accept());
     }
     fn key(self: Rc<Self>, vk: VIRTUAL_KEY) -> bool {
         match vk {

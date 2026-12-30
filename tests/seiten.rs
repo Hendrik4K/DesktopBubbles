@@ -470,7 +470,7 @@ fn seiten_wischen_und_schliessen() {
     a.show_settings();
     run::wait(600.);
     let w = a.settings().unwrap();
-    w.kit().press(settings::SETTINGS);
+    w.select_scope(settings::Scope::Folder);
     run::wait(600.);
     let extra = || app().state.borrow().settings.extra_pages;
     assert!(w.kit().press((settings::EXTRA, 1)), "Der Schritt fehlt in den Einstellungen");

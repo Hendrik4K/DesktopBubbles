@@ -79,13 +79,6 @@ struct Smooth {
     section: u8,
     changed: Rc<dyn Fn(f64)>,
 }
-#[derive(Clone, Copy)]
-struct Open {
-    id: Id,
-    at: Tween,
-    chosen: usize,
-    closing: bool,
-}
 /// Das Fenster, dem die Bedienelemente gehören
 pub trait Owner {
     /// Alle Abschnitte als Bits
@@ -102,6 +95,10 @@ pub trait Owner {
         false
     }
     fn scrolled(self: Rc<Self>, _: Id) {}
+    /// Mausrad an einer Stelle; `true`, wenn das Fenster es selbst verwertet
+    fn wheel(self: Rc<Self>, _: f64, _: f64, _: f64) -> bool {
+        false
+    }
 }
 #[derive(PartialEq, Eq, Hash)]
 struct TextKey(String, &'static str, u64, i32, u64, u8, bool);
@@ -119,7 +116,6 @@ pub struct Kit {
     tweens: RefCell<HashMap<(Id, &'static str), Tween>>,
     scrolls: RefCell<HashMap<Id, Scroll>>,
     smooth: RefCell<HashMap<Id, Smooth>>,
-    open: Cell<Option<Open>>,
     dirty: Cell<u8>,
     moving: Cell<u8>,
     section: Cell<u8>,
@@ -375,19 +371,6 @@ impl Kit {
         self.smooth.borrow().get(&id).is_some_and(|s| s.dragging)
     }
 
-    // ---- Auswahllisten
-    pub fn list_open(&self) -> bool {
-        self.open.get().is_some_and(|o| !o.closing)
-    }
-    pub fn close_list(self: &Rc<Self>, animate: bool) {
-        if let Some(o) = self.open.get().filter(|o| !o.closing) {
-            let from = o.at.value();
-            self.open.set(animate.then(|| Open { closing: true, at: Tween::new(from, 0., 280., ease::cubic_in_out), ..o }));
-            self.invalidate(0xFF);
-            self.wake();
-        }
-    }
-
     // ---- Eingaben
     pub fn focus(&self) -> Option<Id> {
         self.focus.get()
@@ -573,7 +556,9 @@ impl Kit {
                 let (cx, cy) = super::menu::to_client(h, x as i32, y as i32);
                 let k = self.scale();
                 let delta = (wp.0 >> 16) as u16 as i16 as f64;
-                self.wheel(delta, cx / k, cy / k);
+                if !self.owner().is_some_and(|o| o.wheel(delta, cx / k, cy / k)) {
+                    self.wheel(delta, cx / k, cy / k);
+                }
             }
             WM_KEYDOWN => {
                 let vk = VIRTUAL_KEY(wp.0 as u16);
@@ -604,9 +589,9 @@ impl Kit {
 }
 
 impl Kit {
-    /// Eintrag einer offenen Auswahlliste: zu welchem Feld gehört er?
+    /// Eintrag einer Liste: zu welcher gehört er?
     fn parent(hit: &Hit, all: &[Hit]) -> Option<Id> {
-        matches!(hit.role, Role::Item(_)).then(|| all.iter().find(|h| matches!(h.role, Role::List | Role::Combo { .. }) && (h.role == Role::List || h.id.0 == hit.id.0 && h.id.1 == (hit.id.1.max(1000) - 1000) / 100)).map(|h| h.id)).flatten()
+        matches!(hit.role, Role::Item(_)).then(|| all.iter().find(|h| h.role == Role::List).map(|h| h.id)).flatten()
     }
 }
 impl Source for Kit {
@@ -619,7 +604,7 @@ impl Source for Kit {
         let (ox, oy) = super::menu::to_client(h, 0, 0);
         let within = |t: &Hit| {
             let (x, y) = t.r.center();
-            hits.iter().any(|h| h.section == t.section && matches!(h.role, Role::Button | Role::Check(_) | Role::Combo { .. } | Role::Item(_) | Role::Edit(_)) && h.r.contains(x, y))
+            hits.iter().any(|h| h.section == t.section && matches!(h.role, Role::Button | Role::Check(_) | Role::Item(_) | Role::Edit(_)) && h.r.contains(x, y))
         };
         hits.iter()
             .filter(|h| h.role != Role::None && !(h.role == Role::Text && within(h)))
@@ -645,7 +630,7 @@ impl Source for Kit {
         let id = self.focus.get()?;
         let hits = self.hits.try_borrow().ok()?;
         let own = hits.iter().find(|h| h.id == id && h.role != Role::None)?;
-        let lists = matches!(own.role, Role::List | Role::Combo { open: true, .. });
+        let lists = own.role == Role::List;
         // In einer Liste steht der Zeiger auf dem gewählten Eintrag.
         let item = lists.then(|| hits.iter().find(|h| h.role == Role::Item(true) && Self::parent(h, &hits) == Some(id)).map(|h| h.id)).flatten();
         Some(item.unwrap_or(id))
@@ -665,12 +650,6 @@ impl Source for Kit {
                 *self.filling.borrow_mut() = text;
                 self.send(id, Event::Filled);
                 self.paint();
-            }
-            (Deed::Expand(want), Role::Combo { open, .. }) => {
-                if open != want {
-                    self.send(id, Event::Key(VK_F4));
-                    self.paint();
-                }
             }
             (Deed::Press, role) => run::post(move || {
                 if matches!(role, Role::Item(_)) {
@@ -800,6 +779,11 @@ impl Ui<'_> {
         }
         all.entry(key).or_insert_with(|| Text::build(text, font, width, align, wrap, false)).clone()
     }
+    /// Einzeilig; was nicht hineinpasst, endet mit „…“.
+    pub fn elided(&self, text: &str, font: Font, width: f64) -> Text {
+        let t = self.measure(text, font);
+        if t.width <= width { t } else { Text::trimmed(text, font, width) }
+    }
     pub fn measure(&self, text: &str, font: Font) -> Text {
         self.layout(text, font, 1e6, Align::Left, false)
     }
@@ -839,10 +823,12 @@ impl Ui<'_> {
             })
         });
     }
-    pub fn clipped(&self, r: Rect, body: impl FnOnce()) {
+    pub fn clipped<T>(&self, r: Rect, body: impl FnOnce() -> T) -> T {
         let old = self.clip.replace(self.clip.get().intersect(r));
-        self.c.clip(r, body);
+        let mut done = None;
+        self.c.clip(r, || done = Some(body()));
         self.clip.set(old);
+        done.expect("Ausschnitt")
     }
     /// Rollbereich mit weich auslaufenden Rändern. `body` zeichnet ab der übergebenen Höhe und liefert die Inhaltshöhe.
     pub fn scrolled(&self, id: Id, view: Rect, fade: f64, body: impl FnOnce(f64) -> f64) {
@@ -888,25 +874,19 @@ impl Ui<'_> {
 
     // ---- Knöpfe
     #[allow(clippy::too_many_arguments)]
-    pub fn button(&self, id: Id, r: Rect, label: &str, left: Option<f64>, skin: Skin, enabled: bool, hint: &str, act: impl Fn() + 'static) {
+    pub fn button(&self, id: Id, r: Rect, label: &str, skin: Skin, enabled: bool, hint: &str, act: impl Fn() + 'static) {
         let l = look();
         let opacity = match (skin, enabled) {
             (_, false) => 0.4,
-            (Skin::Reset, _) if self.held(id) => 0.65,
-            (Skin::Reset, _) if self.over(id) => 0.85,
             _ if self.held(id) => 0.75,
             _ => 1.,
         };
         self.c.layer(r, None, opacity, None, || {
-            let (fill, line, ink) = if skin == Skin::Reset && !l.contrast { (Rgba::argb(0xFFB42332), Rgba::argb(0xFFB42332), WHITE) } else { (l.control, l.line, l.ink) };
-            self.c.border(r, 10., 1., &fill.into(), &line.into());
-            if skin == Skin::Plain {
-                self.sheen(id, r.inset(1.), 10., 0.5);
-            }
-            match left {
-                Some(x) => self.label(label, Font::ui(12.), Rect::new(r.x + x, r.y, r.width - x, r.height), Align::Left, ink),
-                None => self.label(label, Font::ui(12.), r, Align::Center, ink),
-            }
+            // Rücksetzen warnt mit roter Schrift, passend zur Helligkeit der Fläche.
+            let ink = if skin == Skin::Reset && !l.contrast { Rgba::argb(if l.ink.g > 128 { 0xFFFF8F86 } else { 0xFFB3261E }) } else { l.ink };
+            self.c.border(r, 10., 1., &l.control.into(), &l.line.into());
+            self.sheen(id, r.inset(1.), 10., 0.5);
+            self.label(label, Font::ui(12.), r, Align::Center, ink);
         });
         if enabled {
             self.click(id, r, hint, act);
@@ -970,35 +950,29 @@ impl Ui<'_> {
         }
     }
 
-    /// Kästchen mit Text, der bei Bedarf umbricht. Liefert die Höhe ohne Außenabstand.
-    pub fn check(&self, id: Id, x: f64, y: f64, width: f64, label: &str, on: bool, hint: &str, set: impl Fn(bool) + 'static) -> f64 {
-        let t = self.layout(label, Font::ui(12.), width - 20., Align::Left, true);
-        let h = (t.height - 1.).max(15.);
+    /// Schalter am rechten Rand von `r`; die ganze Fläche schaltet.
+    pub fn switch(&self, id: Id, r: Rect, label: &str, on: bool, enabled: bool, hint: &str, set: impl Fn(bool) + 'static) {
         let l = look();
-        let (fill, line) = if self.held(id) {
-            (0xFFD9ECFF, 0xFF3C77DD)
-        } else if self.over(id) {
-            (0xFFF3F9FF, 0xFF5593FF)
-        } else {
-            (0xFFFFFFFF, 0xFF707070)
-        };
-        let b = Rect::new(x + 1., (y + (h - 15.) / 2. + 0.01).round() + 1., 14., 13.);
-        self.c.border(b, 0., 1., &Rgba::argb(fill).into(), &Rgba::argb(line).into());
-        if on {
-            let tick = Shape::polyline(&[(9.975, 1.223), (4.698, 9.098), (4.522, 9.098), (0., 5.193), (1.277, 3.522), (4.255, 6.088), (8.333, 0.)], true);
-            self.c.moved(b.x + 2., b.y + 2., || self.c.fill_shape(&tick, &Rgba::argb(0xFF212121).into(), Rect::default()));
+        let p = self.toward(id, "schalter", if on { 1. } else { 0. }, 170., 170., ease::cubic_out);
+        let lit = self.toward(id, "sheen", if enabled && self.over(id) { 1. } else { 0. }, 160., 240., ease::linear);
+        let b = Rect::new(r.right() - 40., r.center().1 - 11., 40., 22.);
+        self.c.layer(b.inset(-1.), None, if enabled { 1. } else { 0.4 }, None, || {
+            let (off, line) = if l.contrast { (l.surface, l.ink) } else { (l.control.mix(l.ink, 0.12 + 0.06 * lit), l.ink.fade(0.22)) };
+            self.c.border(b, 11., 1., &off.mix(if l.contrast { l.ink } else { l.accent }, p).into(), &line.into());
+            let knob = if l.contrast { l.ink.mix(l.surface, p) } else { WHITE };
+            self.c.circle(b.x + 11. + 18. * p, b.center().1, 8. + 0.6 * lit, knob, Rgba::argb(if l.contrast { 0 } else { 0x33000000 }), 1.);
+        });
+        if !enabled {
+            return self.ghost(id, r, hint, Role::Check(on), label);
         }
-        self.c.text(&t, x + 20., y - 1. + (h + 1. - t.height).max(0.) / 2., l.ink);
-        self.hit(id, Rect::new(x, y, 20. + t.width.max(1.), h), hint, IDC_ARROW, true, move |e| {
-            if e == Event::Click {
-                set(!on);
-            }
-            // Wie bei Windows: Plus setzt den Haken, Minus nimmt ihn weg, Enter lässt ihn in Ruhe.
+        self.hit(id, r, hint, IDC_HAND, true, move |e| {
+            // Wie bei Windows: Plus schaltet ein, Minus aus, Enter lässt den Schalter in Ruhe.
             let want = match e {
+                Event::Click => !on,
                 Event::Key(VK_ADD | VK_OEM_PLUS) => true,
                 Event::Key(VK_SUBTRACT | VK_OEM_MINUS) => false,
                 Event::Key(VK_RETURN) => on,
-                _ => return e == Event::Click,
+                _ => return false,
             };
             if want != on {
                 set(want);
@@ -1006,7 +980,53 @@ impl Ui<'_> {
             true
         });
         self.means(id, Role::Check(on), label);
-        h
+    }
+    /// Breite, die `choice` für diese Werte braucht
+    pub fn choice_width(&self, items: &[String]) -> f64 {
+        items.iter().map(|i| self.measure(i, Font::bold(12.)).width + 24.).sum::<f64>() + 6.
+    }
+    /// Ein Wert aus wenigen, alle nebeneinander. Pfeiltasten wechseln, die Tabulatortaste hält einmal.
+    pub fn choice(&self, name: &'static str, r: Rect, items: &[String], chosen: usize, title: &str, hint: &str, pick: impl Fn(usize) + 'static) {
+        let l = look();
+        self.c.border(r, 10., 1., &l.control.into(), &l.line.into());
+        let widths: Vec<f64> = items.iter().map(|i| self.measure(i, Font::bold(12.)).width + 24.).collect();
+        let spare = (r.width - 6. - widths.iter().sum::<f64>()) / items.len().max(1) as f64;
+        let place = |i: usize| Rect::new(r.x + 3. + widths[..i].iter().sum::<f64>() + i as f64 * spare, r.y + 3., widths[i] + spare, r.height - 6.);
+        if let Some(goal) = (chosen < items.len()).then(|| place(chosen)) {
+            let me: Id = (name, 0);
+            let (x, w) = (self.toward(me, "x", goal.x, 200., 200., ease::cubic_out), self.toward(me, "breite", goal.width, 200., 200., ease::cubic_out));
+            let pill = Rect::new(x, goal.y, w, goal.height);
+            if l.contrast {
+                self.c.stroke(pill.inset(1.), 7., 2., &l.ink.into());
+            } else {
+                self.c.fill(pill, 7., &l.hover.into());
+                self.c.stroke(pill.inset(0.5), 7., 1., &l.ink.fade(0.14).into());
+            }
+        }
+        let (pick, count) = (Rc::new(pick), items.len());
+        for (i, item) in items.iter().enumerate() {
+            let (id, at): (Id, Rect) = ((name, i), place(i));
+            let on = i == chosen;
+            let lit = self.toward(id, "sheen", if self.over(id) || on { 1. } else { 0. }, 160., 240., ease::linear);
+            self.label(item, Font::ui(12.).weight(if on { 600 } else { 400 }), at, Align::Center, l.muted.mix(l.ink, lit));
+            let (pick, k) = (pick.clone(), Rc::downgrade(self.k));
+            self.hit(id, at, hint, IDC_HAND, on, move |e| {
+                let next = match e {
+                    Event::Click => i,
+                    Event::Key(VK_LEFT | VK_UP) => i.saturating_sub(1),
+                    Event::Key(VK_RIGHT | VK_DOWN) => (i + 1).min(count - 1),
+                    _ => return false,
+                };
+                if next != chosen {
+                    if let Some(k) = k.upgrade().filter(|k| k.focus().is_some_and(|f| f.0 == name)) {
+                        k.set_focus(Some((name, next)));
+                    }
+                    pick(next);
+                }
+                true
+            });
+            self.means(id, Role::Item(on), &format!("{title}: {item}"));
+        }
     }
 
     /// Regler; die ganze Zone ist Griff. Liefert den gezeigten Wert.
@@ -1081,147 +1101,6 @@ impl Ui<'_> {
         shown
     }
 
-    // ---- Auswahlliste
-    /// Feld mit Liste, die aus ihm herauswächst. `shape` ist die Fläche, aus der sie wächst.
-    #[allow(clippy::too_many_arguments)]
-    pub fn combo(&self, id: Id, shape: Rect, radius: f64, field: Rect, font: Font, pill: bool, items: &[String], chosen: usize, hint: &str, animate: bool, pick: impl Fn(usize) + 'static) {
-        let open = self.k.open.get().filter(|o| o.id == id);
-        let expanded = open.is_some_and(|o| !o.closing);
-        let l = look();
-        let on = pill && self.over(id);
-        let swell = if pill { self.swell(id, on, 1.1) } else { 1. };
-        let (left, right) = if pill { (12., 14.) } else { (12., 12.) };
-        let text = items.get(chosen).map_or("", |s| s);
-        let mid = field.center().1;
-        self.c.scaled(swell, swell, field.x + left, mid, || self.label(text, font.weight(if on { 500 } else { 400 }), Rect::new(field.x + left, field.y, field.width, field.height), Align::Left, l.ink));
-        let turn = self.toward(id, "chevron", if expanded { 180. } else { 0. }, if pill { 300. } else { 250. }, if pill { 300. } else { 250. }, ease::linear);
-        let chevron = Rect::new(field.right() - right - 10., mid - 5., 10., 10.);
-        self.c.turned(turn, chevron.center().0, chevron.center().1, || self.label("\u{E70D}", Font::icon(10.), chevron, Align::Center, l.ink));
-        let (k, count) = (Rc::downgrade(self.k), items.len());
-        let pick = Rc::new(pick);
-        let choose = pick.clone();
-        let act: Act = Rc::new(move |e| {
-            let Some(k) = k.upgrade() else { return false };
-            let expand = || {
-                k.open.set(Some(Open { id, at: if animate { Tween::new(k.open.get().filter(|o| o.id == id).map_or(0., |o| o.at.value()), 1., 380., ease::cubic_in_out) } else { Tween::still(1.) }, chosen, closing: false }));
-                k.invalidate(0xFF);
-                k.wake();
-            };
-            match e {
-                Event::Down(..) => match k.open.get().filter(|o| o.id == id && !o.closing) {
-                    None => expand(),
-                    Some(o) if o.at.done() => k.close_list(animate),
-                    _ => {}
-                },
-                Event::Key(vk) => {
-                    let list = k.open.get().filter(|o| o.id == id && !o.closing);
-                    let now = list.map_or(chosen, |o| o.chosen);
-                    let next = match vk {
-                        VK_UP | VK_LEFT => now.saturating_sub(1),
-                        VK_DOWN | VK_RIGHT => (now + 1).min(count - 1),
-                        VK_HOME => 0,
-                        VK_END => count - 1,
-                        VK_F4 => {
-                            if list.is_some() { k.close_list(animate) } else { expand() }
-                            return true;
-                        }
-                        VK_RETURN | VK_ESCAPE if list.is_some() => {
-                            k.close_list(animate);
-                            if vk == VK_RETURN && now != chosen {
-                                choose(now);
-                            }
-                            return true;
-                        }
-                        _ => return false,
-                    };
-                    match list {
-                        Some(o) => {
-                            k.open.set(Some(Open { chosen: next, ..o }));
-                            k.invalidate(0xFF);
-                        }
-                        None if next != chosen => choose(next),
-                        None => {}
-                    }
-                    return true;
-                }
-                _ => {}
-            }
-            e == Event::Click
-        });
-        let again = act.clone();
-        self.hit(id, field, hint, IDC_HAND, true, move |e| act(e));
-        self.means(id, Role::Combo { text: text.into(), open: expanded }, "");
-        let Some(o) = open.filter(|_| self.live) else { return };
-        if o.closing && o.at.done() {
-            self.k.open.set(None);
-            return;
-        }
-        if !o.at.done() {
-            self.moving();
-        }
-        // Die Liste selbst
-        let row = self.measure("X", font).height + 16.;
-        let full = (row * count as f64).min(300.) + 8. + 1.;
-        let r = Rect::new(shape.x, shape.bottom() - 1., shape.width, full);
-        let visible = Rect::new(r.x, r.y, r.width, (full + 2.) * o.at.value());
-        self.on_top(|| {
-            if !o.closing {
-                let k = Rc::downgrade(self.k);
-                let old = self.clip.replace(Rect::new(0., 0., 1e5, 1e5));
-                self.hit(("daneben", 0), Rect::new(0., 0., 1e5, 1e5), "", IDC_ARROW, false, move |e| {
-                    if let (Event::Down(..), Some(k)) = (e, k.upgrade()) {
-                        k.close_list(animate);
-                    }
-                    false
-                });
-                // Das Feld selbst liegt wieder darüber und nimmt auch die Tasten an.
-                self.hit(id, field, "", IDC_HAND, false, move |e| again(e));
-                self.clip.set(old);
-            }
-            self.clipped(visible, || {
-                let half = Rect::new(r.x + 0.5, r.y, r.width - 1., r.height - 0.5);
-                self.c.fill_shape(&Shape::corners(half, [0., 0., radius, radius], false), &l.control.into(), r);
-                self.c.stroke_shape(&Shape::corners(half, [0., 0., radius - 0.5, radius - 0.5], true), 1., l.line);
-                for (i, text) in items.iter().enumerate() {
-                    let item = Rect::new(r.x + 5., r.y + 2. + i as f64 * row, r.width - 10., row);
-                    let me = (id.0, 1000 + id.1 * 100 + i);
-                    let lit = self.over(me) || self.k.hover.get().is_none_or(|h| h.1 < 1000) && o.chosen == i && o.chosen != chosen;
-                    if i == o.chosen && i == chosen || i == chosen {
-                        self.c.fill(item, 9., &l.hover.into());
-                    }
-                    let k = self.toward(me, "swell", if lit { 1.1 } else { 1. }, 180., 260., ease::cubic_out);
-                    self.c.scaled(k, k, item.x + 10., item.center().1, || self.label(text, font.weight(if lit { 500 } else { 400 }), Rect::new(item.x + 10., item.y, item.width, item.height), Align::Left, l.ink));
-                    if !o.closing {
-                        let (pick, weak) = (pick.clone(), Rc::downgrade(self.k));
-                        self.hit(me, item, "", IDC_HAND, false, move |e| {
-                            if e == Event::Click && let Some(k) = weak.upgrade() {
-                                k.close_list(animate);
-                                if i != chosen {
-                                    pick(i);
-                                }
-                            }
-                            false
-                        });
-                        self.means(me, Role::Item(i == o.chosen), text);
-                    }
-                }
-            });
-        });
-    }
-    /// Ist die Liste zu diesem Feld offen oder noch beim Einfahren?
-    pub fn squared(&self, id: Id) -> bool {
-        self.live && self.k.open.get().is_some_and(|o| o.id == id && !(o.closing && o.at.done()))
-    }
-    /// Fläche, deren untere Ecken eckig sind, solange die Liste offen ist
-    pub fn field(&self, r: Rect, radius: f64, squared: bool, fill: Rgba, line: Rgba) {
-        if squared {
-            let half = r.inset(0.5);
-            self.c.fill_shape(&Shape::corners(r.inset(1.), [radius - 0.5, radius - 0.5, 0., 0.], false), &fill.into(), r);
-            self.c.stroke_shape(&Shape::corners(half, [radius, radius, 0., 0.], false), 1., line);
-        } else {
-            self.c.border(r, radius, 1., &fill.into(), &line.into());
-        }
-    }
 }
 
 // ---------------------------------------------------------------- Textfeld

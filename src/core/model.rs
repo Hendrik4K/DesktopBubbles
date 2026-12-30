@@ -107,7 +107,28 @@ pub struct BubbleSettings {
     pub move_desktop_shortcuts: bool,
     /// Seiten nach der ersten, die neue Einträge füllen dürfen
     pub extra_pages: i32,
+    /// Bubble und Ordner sind verbunden: Jede Änderung an einem gilt für beide.
+    pub link_folder: bool,
+    /// Eigene Werte des Ordners. Fehlen sie, sieht er aus wie die Bubble.
+    pub folder_style: Option<Style>,
 }
+/// Welches der beiden Glasteile gemeint ist
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Bubble,
+    Folder,
+}
+/// Glasart, Liquid-Stärke und Rundung eines Teils
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Style {
+    pub glass: f64,
+    pub liquid: bool,
+    pub strength: f64,
+    pub roundness: f64,
+}
+/// Kantenlänge der Bubble und Kachelgröße im Ordner
+pub const SIZES: (f64, f64) = (48., 144.);
+pub const TILES: (f64, f64) = (76., 160.);
 impl Default for BubbleSettings {
     fn default() -> Self {
         Self {
@@ -151,13 +172,15 @@ impl Default for BubbleSettings {
             desktop_integration: true,
             move_desktop_shortcuts: true,
             extra_pages: 3,
+            link_folder: false,
+            folder_style: None,
         }
     }
 }
 impl BubbleSettings {
     /// Milchglas greift nur ohne Liquid Glass.
     pub fn frosted(&self) -> bool {
-        self.frosted_folders && !self.liquid_glass
+        self.frosted_folders && !self.style(Part::Folder).liquid
     }
     pub fn folder_opacity(&self) -> f64 {
         if self.frosted() { FROSTED_OPACITY } else { self.window_opacity }
@@ -169,7 +192,78 @@ impl BubbleSettings {
         }
     }
     pub fn color(&self, group: Option<&BubbleGroup>) -> String {
-        if self.link_bubble_colors { self.bubble_color.clone() } else { group.and_then(|g| g.color.clone()).unwrap_or_else(|| self.bubble_color.clone()) }
+        group.filter(|_| !self.link_bubble_colors).and_then(|g| g.color.clone()).unwrap_or_else(|| self.bubble_color.clone())
+    }
+    /// Farbe der Bubble oder ihres Ordners
+    pub fn color_of(&self, part: Part, group: Option<&BubbleGroup>) -> String {
+        if part == Part::Bubble || self.folder_style.is_none() {
+            return self.color(group);
+        }
+        group.filter(|_| !self.link_bubble_colors).and_then(|g| g.window_color.clone()).unwrap_or_else(|| self.window_color.clone())
+    }
+    pub fn style(&self, part: Part) -> Style {
+        let own = Style { glass: self.glass, liquid: self.liquid_glass, strength: self.liquid_strength, roundness: self.corner_roundness };
+        if part == Part::Bubble { own } else { self.folder_style.unwrap_or(own) }
+    }
+    /// Vor der ersten getrennten Änderung bekommt der Ordner seine bisherigen Werte als eigene.
+    fn part_ways(&mut self) {
+        if !self.link_folder && self.folder_style.is_none() {
+            self.folder_style = Some(self.style(Part::Bubble));
+        }
+    }
+    /// Ändert Glas, Stärke oder Rundung eines Teils, verbunden an beiden.
+    pub fn restyle(&mut self, part: Part, work: impl FnOnce(&mut Style)) {
+        self.part_ways();
+        let mut style = self.style(part);
+        work(&mut style);
+        if part == Part::Folder && !self.link_folder {
+            self.folder_style = Some(style);
+        } else {
+            (self.glass, self.liquid_glass, self.liquid_strength, self.corner_roundness) = (style.glass, style.liquid, style.strength, style.roundness);
+        }
+    }
+    pub fn opacity_of(&self, part: Part) -> f64 {
+        if part == Part::Bubble { self.opacity } else { self.folder_opacity() }
+    }
+    pub fn set_transparency(&mut self, part: Part, percent: f64) {
+        let opacity = 1. - percent.clamp(0., 100.) / 100.;
+        if part == Part::Bubble || self.link_folder {
+            self.opacity = opacity;
+        }
+        if part == Part::Folder && !self.link_folder {
+            self.set_folder_transparency(percent);
+        } else if self.link_folder {
+            self.window_opacity = opacity;
+        }
+    }
+    /// Erlaubte Größe: Kantenlänge der Bubble oder Kachel des Ordners. Verbunden wachsen beide im gleichen
+    /// Verhältnis, deshalb endet der Bereich dort, wo der andere Teil an seine Grenze kommt.
+    pub fn size_range(&self, part: Part) -> (f64, f64) {
+        let (own, other, limits, beside) = if part == Part::Bubble { (self.miniature_size, self.tile_size, SIZES, TILES) } else { (self.tile_size, self.miniature_size, TILES, SIZES) };
+        if !self.link_folder || own <= 0. || other <= 0. {
+            return limits;
+        }
+        let k = own / other;
+        (limits.0.max(beside.0 * k), limits.1.min(beside.1 * k))
+    }
+    pub fn set_size(&mut self, part: Part, size: f64) {
+        let (low, high) = self.size_range(part);
+        let size = size.clamp(low, high.max(low));
+        let k = self.tile_size / self.miniature_size;
+        match part {
+            Part::Bubble => {
+                if self.link_folder {
+                    self.tile_size = (size * k).clamp(TILES.0, TILES.1);
+                }
+                self.miniature_size = size;
+            }
+            Part::Folder => {
+                if self.link_folder {
+                    self.miniature_size = (size / k).clamp(SIZES.0, SIZES.1);
+                }
+                self.tile_size = size;
+            }
+        }
     }
 }
 pub const FROSTED_OPACITY: f64 = 0.55;
@@ -217,21 +311,41 @@ impl Default for AppEntry {
 }
 
 // Farbregeln (AppearancePreferences)
-pub fn set_color(state: &mut BubbleState, group: Option<Guid>, color: &str) {
+/// Färbt Bubble und Ordner. Sind beide getrennt, bekommt nur der gemeinte Teil die Farbe.
+pub fn set_color(state: &mut BubbleState, part: Part, group: Option<Guid>, color: &str) {
     let color = ColorValue::normalize(color);
-    let linked = state.settings.link_bubble_colors;
-    match group.filter(|_| !linked).and_then(|id| state.group_mut(id)) {
-        Some(g) => {
+    let s = &mut state.settings;
+    if !s.link_folder && s.folder_style.is_none() {
+        s.part_ways();
+        follow_colors(state);
+    }
+    let s = &state.settings;
+    let (bubble, folder) = (part == Part::Bubble || s.link_folder, part == Part::Folder || s.link_folder);
+    let linked = s.link_bubble_colors;
+    if let Some(g) = group.filter(|_| !linked).and_then(|id| state.group_mut(id)) {
+        if bubble {
             g.color = Some(color.clone());
+        }
+        if folder {
             g.window_color = Some(color);
         }
-        None => {
-            state.settings.bubble_color = color.clone();
-            state.settings.window_color = color;
-            if linked {
-                clear_group_colors(state);
-            }
-        }
+        return;
+    }
+    if bubble {
+        state.settings.bubble_color = color.clone();
+    }
+    if folder {
+        state.settings.window_color = color;
+    }
+    if linked {
+        clear_group_colors(state);
+    }
+}
+/// Der Ordner bekommt überall die Farbe seiner Bubble.
+pub fn follow_colors(state: &mut BubbleState) {
+    state.settings.window_color = state.settings.bubble_color.clone();
+    for g in &mut state.groups {
+        g.window_color = g.color.clone();
     }
 }
 fn clear_group_colors(state: &mut BubbleState) {
@@ -240,11 +354,14 @@ fn clear_group_colors(state: &mut BubbleState) {
         g.window_color = None;
     }
 }
+/// Eine Farbe für alle Bubbles; Bubble und Ordner behalten dabei jeweils ihre eigene, falls sie getrennt sind.
 pub fn link_colors(state: &mut BubbleState, selected: Option<Guid>, enabled: bool) {
-    let current = state.settings.color(selected.and_then(|id| state.group(id)));
+    let group = selected.and_then(|id| state.group(id));
+    let (bubble, folder) = (state.settings.color_of(Part::Bubble, group), state.settings.color_of(Part::Folder, group));
     state.settings.link_bubble_colors = enabled;
     if enabled {
-        set_color(state, selected, &current);
+        (state.settings.bubble_color, state.settings.window_color) = (ColorValue::normalize(&bubble), ColorValue::normalize(&folder));
+        clear_group_colors(state);
     }
 }
 pub fn reset_colors(state: &mut BubbleState) {
@@ -255,4 +372,32 @@ pub fn reset_colors(state: &mut BubbleState) {
     s.bubble_color = DEFAULT_ACCENT.into();
     s.window_color = DEFAULT_ACCENT.into();
     clear_group_colors(state);
+}
+/// Verbindet Bubble und Ordner. Es gelten die Werte von `from`; die Größen bleiben und wachsen ab jetzt gemeinsam.
+pub fn connect(state: &mut BubbleState, from: Part) {
+    let s = &mut state.settings;
+    if from == Part::Folder {
+        let style = s.style(Part::Folder);
+        (s.glass, s.liquid_glass, s.liquid_strength, s.corner_roundness) = (style.glass, style.liquid, style.strength, style.roundness);
+        s.opacity = s.window_opacity;
+        if s.folder_style.is_some() {
+            s.bubble_color = s.window_color.clone();
+            for g in &mut state.groups {
+                g.color = g.window_color.clone();
+            }
+        }
+    } else {
+        s.window_opacity = s.opacity;
+        // Milchglas gibt es nur am Ordner; er übernimmt das Glas der Bubble.
+        s.frosted_folders = false;
+    }
+    state.settings.folder_style = None;
+    state.settings.link_folder = true;
+    follow_colors(state);
+}
+/// Trennt beide. Am Aussehen ändert sich dadurch nichts.
+pub fn disconnect(state: &mut BubbleState) {
+    follow_colors(state);
+    state.settings.link_folder = false;
+    state.settings.part_ways();
 }

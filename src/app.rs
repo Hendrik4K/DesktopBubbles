@@ -2,7 +2,7 @@
 use crate::core::loc::{self, t};
 use crate::core::targets::{self, is_managed};
 use crate::core::text::{combine, eq_ic, extension, stem};
-use crate::core::{AppEntry, BubbleGroup, BubbleState, Fault, Guid, Res};
+use crate::core::{AppEntry, BubbleGroup, BubbleState, Fault, Guid, Part, Res};
 use crate::duplicates::{Duplicates, removal_arguments};
 use crate::infra::manager::{At, ShortcutManager};
 use crate::infra::vault::ShortcutVault;
@@ -297,10 +297,13 @@ impl App {
             }
             let glass = {
                 let s = a.state.borrow();
-                s.settings.liquid_glass || s.settings.frosted()
+                s.settings.liquid_glass || s.settings.style(Part::Folder).liquid || s.settings.frosted()
             };
             if glass {
                 backdrop::refresh();
+            }
+            if let Some(s) = a.settings() {
+                s.refresh_wallpaper();
             }
             a.look_at_desktop(step + 1);
         }));
@@ -337,7 +340,7 @@ impl App {
         }
         let (liquid, frosted) = {
             let s = self.state.borrow();
-            (s.settings.liquid_glass, s.settings.frosted())
+            (s.settings.style(Part::Folder).liquid, s.settings.frosted())
         };
         if let Some(f) = self.flyout() {
             if f.liquid != liquid || f.frosted != frosted {
@@ -792,8 +795,8 @@ impl App {
         log::write(&format!("Shared desktop duplicates: {list}"));
         if let Some(tray) = self.tray.borrow().as_ref() {
             tray.balloon(&tr!(
-                "{} liegt erneut auf dem öffentlichen Desktop, obwohl es schon in einer Bubble ist. Entfernen: Einstellungen → Daten & Werkzeuge.",
-                "{} is back on the public desktop although it is already in a bubble. Remove it: Settings → Data & tools.",
+                "{} liegt erneut auf dem öffentlichen Desktop, obwohl es schon in einer Bubble ist. Entfernen: Einstellungen → Start & Desktop.",
+                "{} is back on the public desktop although it is already in a bubble. Remove it: Settings → Startup & desktop.",
                 list
             ));
         }

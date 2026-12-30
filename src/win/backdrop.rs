@@ -103,6 +103,13 @@ impl Drop for Dib {
 pub fn pretend(picture: Option<Pixels>) {
     *PRETEND.lock().unwrap() = picture;
 }
+pub fn pretending() -> bool {
+    PRETEND.lock().unwrap().is_some()
+}
+/// Der Desktop eines Bildschirms, frisch von Explorer geholt
+pub fn desktop_in(area: RECT) -> Option<Pixels> {
+    render()?.cut(area).map(|p| p.pixels)
+}
 /// Zahl der bisher geholten Desktopbilder
 pub fn taken() -> u32 {
     TAKEN.load(Ordering::Relaxed)

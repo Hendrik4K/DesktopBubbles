@@ -8,7 +8,7 @@ Die Zustandsänderung wird sofort gespeichert. Scheitert das Speichern, wird der
 
 ## Verhalten und Speicher
 
-`.lnk` und `.url` erhalten eine eigene bytegetreue Kopie. Bei Links direkt auf dem **persönlichen** Windows-Desktop ist standardmäßig zusätzlich „Original entfernen“ eingeschaltet. Unter **Zahnrad → Desktop-Originale nach Übernahme entfernen** lässt sich der Kopiermodus wählen. Links von anderen Orten, einschließlich des gemeinsamen Desktops, werden ausschließlich kopiert. Programme, Ordner und sonstige Dateien bleiben externe Referenzen.
+`.lnk` und `.url` erhalten eine eigene bytegetreue Kopie. Bei Links direkt auf dem **persönlichen** Windows-Desktop ist standardmäßig zusätzlich „Original entfernen“ eingeschaltet. Unter **Einstellungen → Start & Desktop → Desktop-Originale nach Übernahme entfernen** lässt sich der Kopiermodus wählen. Links von anderen Orten, einschließlich des gemeinsamen Desktops, werden ausschließlich kopiert. Programme, Ordner und sonstige Dateien bleiben externe Referenzen.
 
 Der persönliche Desktop kommt aus dem Windows-Known-Folder-Pfad, einschließlich bestehender Umleitung etwa nach OneDrive. Unterverzeichnisse zählen nicht als direkte Desktop-Verknüpfungen. Gemeinsame Desktop-Dateien werden nicht entfernt; kein automatischer UAC-/Administratorablauf. Alte Einträge bleiben beim Upgrade unverändert. Für persönliche Desktop-Links gibt es **Rechtsklick → Desktop-Original in Bubble übernehmen**.
 
@@ -49,7 +49,7 @@ Recovery führt keine verspätete Desktop-Löschung aus. Nach einem Abbruch darf
 
 Beim Entfernen der letzten Gruppenreferenz wird ein übernommener persönlicher Desktop-Link zuerst zurückgelegt, dann der Eintrag dauerhaft entfernt. Andere Gruppen halten die gemeinsame Kopie aktiv. Bei Speicherfehler bleibt der Eintrag nutzbar; der Link kann bereits zusätzlich zurückgelegt sein. Kopierte Links von anderen Orten werden nicht automatisch auf den persönlichen Desktop gelegt.
 
-Rückgabe verwendet eine geflushte temporäre Datei und Umbenennung ohne Überschreiben. Gleicher Hash am Ziel wird wiederverwendet. Anderer Inhalt erhält einen Namen wie `Launcher (Bubble 1).lnk`. Die Sicherung bleibt erhalten. Rechtsklick kann zusätzlich zurückholen; **Zahnrad → Desktop-Verknüpfungen wiederherstellen** bezieht erhaltene, weiterhin rückgabepflichtige Journale aus entfernten Gruppen ein.
+Rückgabe verwendet eine geflushte temporäre Datei und Umbenennung ohne Überschreiben. Gleicher Hash am Ziel wird wiederverwendet. Anderer Inhalt erhält einen Namen wie `Launcher (Bubble 1).lnk`. Die Sicherung bleibt erhalten. Rechtsklick kann zusätzlich zurückholen; **Einstellungen → Start & Desktop → Verknüpfungen auf Desktop zurücklegen** bezieht erhaltene, weiterhin rückgabepflichtige Journale aus entfernten Gruppen ein.
 
 Seit 1.8.1 gehen Rückgaben nach einer nachträglichen Desktop-Umleitung (etwa von `C:\Users\…\Desktop` nach `D:\Desktop`) auf den heutigen persönlichen Desktop. Maßgeblich ist der Übernahmevermerk im Journal, der nur bei Übernahme vom damaligen eigenen Desktop gesetzt wird; importierte Sicherungen tragen ihn nie. Am früheren Ort wird nichts geschrieben oder gelöscht. Das Journal garantiert keine verteilte Transaktion über Cloud-Sync, mehrere Rechner oder beliebige Strom-/Datenträgerausfälle.
 

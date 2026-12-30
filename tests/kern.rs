@@ -343,11 +343,11 @@ fn farbkopplung() {
     s.groups = vec![group(|g| g.color = Some("#123456".into())), group(|g| g.color = Some("#987654".into()))];
     let (a, b) = (s.groups[0].id, s.groups[1].id);
     link_colors(&mut s, Some(b), true);
-    set_color(&mut s, Some(a), "#abcdef");
+    set_color(&mut s, Part::Bubble, Some(a), "#abcdef");
     s.groups.push(BubbleGroup::default());
     assert!(s.settings.link_bubble_colors && s.settings.app_color == "#112233" && s.groups.iter().all(|g| s.settings.color(Some(g)) == "#ABCDEF"));
     link_colors(&mut s, Some(a), false);
-    set_color(&mut s, Some(a), "#FFFFFF");
+    set_color(&mut s, Part::Bubble, Some(a), "#FFFFFF");
     assert!(s.settings.color(s.group(a)) == "#FFFFFF" && s.settings.color(s.group(b)) == "#ABCDEF");
     s.settings.opacity = 0.17;
     reset_colors(&mut s);
@@ -390,12 +390,13 @@ fn volle_gruppe_behaelt_alles() {
 #[test]
 fn alte_datei_ohne_seitenzahl() {
     let t = Temp::new();
-    // Schema 6 wie von 26.12.25 geschrieben: das Feld fehlt, die Gruppe ist länger als vier Seiten.
+    // Schema 6 wie von 26.12.25 geschrieben: dieses und alle späteren Felder fehlen, die Gruppe ist länger als vier Seiten.
     let mut s = sample();
     s.groups[0].items = (0..300).map(|i| entry(&format!("https://example.com/{i}"))).collect();
     let mut text = json::write_state(&s);
     let at = text.find("\"ExtraPages\"").unwrap();
-    let (from, to) = (text[..at].rfind(',').unwrap(), at + text[at..].find(['\r', '\n']).unwrap());
+    let (from, to) = (text[..at].rfind(',').unwrap(), at + text[at..].find('}').unwrap());
+    let to = text[..to].trim_end().len();
     text.replace_range(from..to, "");
     assert!(!text.contains("ExtraPages"));
     put(&t.path("alt.json"), &text);
@@ -653,4 +654,112 @@ fn gemerkte_symbolplaetze_in_datei() {
     assert_eq!(desktopbubbles::infra::icons::read(&path).unwrap(), list[..1]);
     std::fs::write(&path, "{\"Version\":2}").unwrap();
     assert!(desktopbubbles::infra::icons::read(&path).is_err());
+}
+
+// ---- Bubble und Ordner verbinden
+const OWN: Style = Style { glass: 0.85, liquid: false, strength: 0.2, roundness: 9. };
+/// Getrennter Stand: Der Ordner hat überall eigene Werte.
+fn apart() -> BubbleState {
+    let mut s = with(|s| {
+        (s.glass, s.liquid_glass, s.liquid_strength, s.corner_roundness) = (0.45, true, 0.7, 30.);
+        (s.opacity, s.window_opacity, s.folder_style) = (0.2, 0.6, Some(OWN));
+        (s.bubble_color, s.window_color) = ("#111111".into(), "#222222".into());
+    });
+    s.groups = vec![group(|g| (g.color, g.window_color) = (Some("#AA0000".into()), Some("#00AA00".into()))), group(|_| {})];
+    s
+}
+#[test]
+fn getrennt_aendert_nur_ein_teil() {
+    let mut s = apart();
+    let id = s.groups[0].id;
+    s.settings.restyle(Part::Folder, |x| x.roundness = 12.);
+    s.settings.restyle(Part::Bubble, |x| x.glass = 0.5);
+    s.settings.set_transparency(Part::Folder, 10.);
+    s.settings.set_size(Part::Bubble, 100.);
+    set_color(&mut s, Part::Folder, Some(id), "#0000FF");
+    let x = &s.settings;
+    assert_eq!(x.style(Part::Folder), Style { roundness: 12., ..OWN });
+    assert!(x.style(Part::Bubble) == Style { glass: 0.5, liquid: true, strength: 0.7, roundness: 30. } && x.opacity == 0.2 && near(x.window_opacity, 0.9));
+    assert!(x.miniature_size == 100. && x.tile_size == 116.);
+    assert!(x.color_of(Part::Bubble, s.groups.first()) == "#AA0000" && x.color_of(Part::Folder, s.groups.first()) == "#0000FF" && x.color_of(Part::Folder, s.groups.get(1)) == "#222222");
+}
+#[test]
+fn verbinden_nimmt_die_werte_des_ausgewaehlten_teils() {
+    for from in [Part::Bubble, Part::Folder] {
+        let mut s = apart();
+        let (style, opacity, sizes) = (s.settings.style(from), s.settings.opacity_of(from), (s.settings.miniature_size, s.settings.tile_size));
+        let colors: Vec<_> = s.groups.iter().map(|g| s.settings.color_of(from, Some(g))).collect();
+        connect(&mut s, from);
+        let check = |s: &BubbleState| {
+            for part in [Part::Bubble, Part::Folder] {
+                assert!(s.settings.style(part) == style && s.settings.opacity_of(part) == opacity, "{from:?} {part:?}");
+                assert_eq!(s.groups.iter().map(|g| s.settings.color_of(part, Some(g))).collect::<Vec<_>>(), colors, "{from:?} {part:?}");
+            }
+            assert_eq!((s.settings.miniature_size, s.settings.tile_size), sizes, "Verbinden ändert keine Größe");
+        };
+        check(&s);
+        // Trennen ändert nichts am Aussehen, auch nicht nach dem Speichern.
+        disconnect(&mut s);
+        check(&s);
+        validate(&mut s).unwrap();
+        check(&s);
+        assert!(!s.settings.link_folder && s.settings.folder_style.is_some());
+    }
+}
+#[test]
+fn verbunden_gilt_jede_aenderung_fuer_beide() {
+    let mut s = apart();
+    let id = s.groups[1].id;
+    connect(&mut s, Part::Bubble);
+    s.settings.restyle(Part::Folder, |x| (x.liquid, x.roundness) = (false, 41.));
+    s.settings.set_transparency(Part::Folder, 25.);
+    set_color(&mut s, Part::Folder, Some(id), "#ABCDEF");
+    let x = &s.settings;
+    assert!(x.style(Part::Bubble) == x.style(Part::Folder) && x.corner_roundness == 41. && !x.liquid_glass && x.opacity == 0.75 && x.window_opacity == 0.75);
+    assert!([Part::Bubble, Part::Folder].iter().all(|p| x.color_of(*p, s.groups.get(1)) == "#ABCDEF"));
+    // Größen wachsen im gleichen Verhältnis, und keine verlässt ihre Grenzen.
+    for part in [Part::Bubble, Part::Folder] {
+        let k = s.settings.tile_size / s.settings.miniature_size;
+        for size in [0., 60., 90., 130., 500.] {
+            s.settings.set_size(part, size);
+            let x = &s.settings;
+            assert!(near(x.tile_size / x.miniature_size, k) && (SIZES.0..=SIZES.1).contains(&x.miniature_size) && (TILES.0..=TILES.1).contains(&x.tile_size), "{part:?} {size}: {} {}", x.miniature_size, x.tile_size);
+        }
+    }
+}
+#[test]
+fn alte_dateien_behalten_ihr_aussehen() {
+    // Ohne die neuen Felder: getrennt, der Ordner sieht aus wie bisher. Erst die erste Änderung gibt ihm eigene Werte.
+    let t = Temp::new();
+    let path = t.path("alt.json");
+    std::fs::write(&path, r##"{"Version":6,"Settings":{"BubbleColor":"#AEFFB3","Glass":0.45,"LiquidGlass":true,"LiquidStrength":0.77,"CornerRoundness":24,"Opacity":0.47,"WindowOpacity":0.63},"Groups":[]}"##).unwrap();
+    let mut s = StateStore::new(&path).load().unwrap();
+    let old = s.settings.style(Part::Bubble);
+    assert!(!s.settings.link_folder && s.settings.folder_style.is_none() && s.settings.style(Part::Folder) == old && old.liquid && old.roundness == 24.);
+    assert!(s.settings.opacity == 0.47 && s.settings.window_opacity == 0.63 && s.settings.color_of(Part::Folder, None) == "#AEFFB3");
+    s.settings.restyle(Part::Bubble, |x| x.roundness = 50.);
+    set_color(&mut s, Part::Bubble, None, "#000000");
+    assert!(s.settings.style(Part::Folder) == old && s.settings.color_of(Part::Folder, None) == "#AEFFB3" && s.settings.color_of(Part::Bubble, None) == "#000000");
+    // Ein neuer Stand beginnt verbunden.
+    assert!(StateStore::new(&t.path("neu.json")).load().unwrap().settings.link_folder);
+}
+#[test]
+fn verbindung_uebersteht_das_speichern() {
+    let t = Temp::new();
+    let store = StateStore::new(&t.path("v.json"));
+    let mut s = apart();
+    store.save(&mut s).unwrap();
+    let back = store.load().unwrap();
+    assert!(back == s && back.settings.folder_style == Some(OWN) && back.groups[0].window_color.as_deref() == Some("#00AA00"));
+    connect(&mut s, Part::Folder);
+    store.save(&mut s).unwrap();
+    let back = store.load().unwrap();
+    assert!(back == s && back.settings.link_folder && back.settings.folder_style.is_none());
+    // Unsinnige Werte aus der Datei landen in ihren Grenzen; verbunden zählt nur die Bubble.
+    let mut s = with(|s| s.folder_style = Some(Style { glass: 9., liquid: true, strength: f64::NAN, roundness: -4. }));
+    validate(&mut s).unwrap();
+    assert_eq!(s.settings.folder_style, Some(Style { glass: 1., liquid: true, strength: s.settings.liquid_strength, roundness: 0. }));
+    let mut s = with(|s| (s.link_folder, s.folder_style, s.opacity, s.window_opacity) = (true, Some(OWN), 0.3, 0.8));
+    validate(&mut s).unwrap();
+    assert!(s.settings.folder_style.is_none() && s.settings.window_opacity == 0.3);
 }

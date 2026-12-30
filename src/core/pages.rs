@@ -30,8 +30,8 @@ pub fn full(s: &BubbleSettings) -> Fault {
         crate::tr!("Die Bubble ist voll: Mehr als {} Symbole passen nicht hinein.\nWas keinen Platz hatte, liegt unverändert dort, wo es war.", "The bubble is full: it cannot hold more than {} icons.\nAnything that did not fit is still where it was.", limit)
     } else {
         crate::tr!(
-            "Die Bubble ist voll: {} Symbole sind erlaubt.\nWas keinen Platz hatte, liegt unverändert dort, wo es war.\n\nMehr Platz: Einstellungen (Zahnrad) → „Zusätzliche Seiten im Ordner“ erhöhen.",
-            "The bubble is full: {} icons are allowed.\nAnything that did not fit is still where it was.\n\nFor more room: Settings (gear) → raise “Extra pages in the folder”.",
+            "Die Bubble ist voll: {} Symbole sind erlaubt.\nWas keinen Platz hatte, liegt unverändert dort, wo es war.\n\nMehr Platz: Einstellungen → Ordner → „Zusätzliche Seiten“ erhöhen.",
+            "The bubble is full: {} icons are allowed.\nAnything that did not fit is still where it was.\n\nFor more room: Settings → Folder → raise “Extra pages”.",
             limit
         )
     })

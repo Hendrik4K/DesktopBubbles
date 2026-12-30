@@ -10,7 +10,7 @@ Ab Version 1.6.1 wird der Eintrag mit der aktuellen Programmdatei, dem vollstän
 
 ## Sicher umsteigen
 
-1. In der Ausgabe mit den neuesten Gruppen über **Einstellungen → Datenordner öffnen** den tatsächlich aktiven Speicher ermitteln.
+1. In der Ausgabe mit den neuesten Gruppen über **Einstellungen → Daten → Datenordner öffnen** den tatsächlich aktiven Speicher ermitteln.
 2. Alle DesktopBubbles-Ausgaben im Tray beenden und den vollständigen aktiven Datenordner sichern. Ein Export ersetzt nicht die vollständige Rückgabehistorie.
 3. Die neue Programmversion an einem festen Ort ablegen und den gesicherten Datenordner übernehmen oder ausdrücklich mit `--data-dir` weiterverwenden. Nicht nur `groups.json` kopieren: Interne Verknüpfungen und Journale gehören dazu.
 4. Die neue Ausgabe starten und die Gruppen prüfen. Dort bei Bedarf **Mit Windows starten** aktivieren; damit verwenden manuelles Öffnen und Windows-Start denselben gewünschten Speicher.

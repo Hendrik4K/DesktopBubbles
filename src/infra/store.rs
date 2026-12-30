@@ -3,7 +3,7 @@ use super::{files, json};
 use crate::core::color::ColorValue;
 use crate::core::geometry::radius;
 use crate::core::loc::t;
-use crate::core::model::{BubbleGroup, BubbleState, Guid};
+use crate::core::model::{BubbleGroup, BubbleState, Guid, Part, SIZES, Style, TILES};
 use crate::core::text::{directory, full_path};
 use crate::core::{Fault, Res, pages, targets};
 use std::cell::{Cell, RefCell};
@@ -33,7 +33,7 @@ impl StateStore {
     }
     pub fn load(&self) -> Res<BubbleState> {
         if !files::is_file(&self.path) {
-            return Ok(BubbleState::default());
+            return Ok(fresh());
         }
         match read(&self.path) {
             Ok(s) => Ok(s),
@@ -48,7 +48,7 @@ impl StateStore {
                 }
                 self.preserve_damaged()?;
                 *self.recovery_notice.borrow_mut() = Some(t("Die Konfiguration konnte nicht gelesen werden. Eine Kopie bleibt als .damaged-Datei erhalten.", "The configuration could not be read. A copy is kept as a .damaged file."));
-                Ok(BubbleState::default())
+                Ok(fresh())
             }
             Err(e) => Err(e),
         }
@@ -92,6 +92,12 @@ pub fn read(path: &str) -> Res<BubbleState> {
         return Err(Fault::data(t("Die Konfiguration ist größer als 8 MB.", "The configuration is larger than 8 MB.")));
     }
     parse(&json::decode(&std::fs::read(path)?), &t("Leere Konfiguration.", "Empty configuration."))
+}
+/// Erster Start: Bubble und Ordner gehören zusammen, bis man sie trennt.
+fn fresh() -> BubbleState {
+    let mut state = BubbleState::default();
+    state.settings.link_folder = true;
+    state
 }
 fn invalid_groups() -> Fault {
     Fault::data(t("Ungültige Gruppen oder Einstellungen (maximal 100 Gruppen).", "Invalid groups or settings (at most 100 groups)."))
@@ -155,6 +161,11 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
             s.bubble_color = s.window_color.clone();
         }
     }
+    if state.settings.link_folder {
+        state.settings.folder_style = None;
+        state.settings.window_opacity = state.settings.opacity;
+    }
+    let follows = state.settings.folder_style.is_none();
     let mut ids = HashSet::new();
     for g in &mut state.groups {
         if !ids.insert(g.id) || g.id == Guid::EMPTY || g.items.len() > pages::MOST {
@@ -169,7 +180,7 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
             g.color = g.window_color.clone();
         }
         g.color = g.color.as_deref().map(ColorValue::normalize);
-        g.window_color = g.color.clone();
+        g.window_color = if follows { g.color.clone() } else { g.window_color.as_deref().map(ColorValue::normalize) };
         g.opacity = g.opacity.filter(|v| v.is_finite()).map(|v| v.clamp(0., 0.95));
         g.window_opacity = g.window_opacity.filter(|v| v.is_finite()).map(|v| v.clamp(0., 0.95));
         if !g.x.is_finite() || !g.y.is_finite() || g.x.abs() > 1_000_000. || g.y.abs() > 1_000_000. {
@@ -212,7 +223,7 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
     s.dark_mode_color = s.dark_mode_color.as_deref().and_then(ColorValue::parse).map(ColorValue::hex);
     s.light_mode_opacity = within(s.light_mode_opacity, 0., 1., 1.);
     s.dark_mode_opacity = within(s.dark_mode_opacity, 0., 1., 1.);
-    s.window_color = s.bubble_color.clone();
+    s.window_color = if follows { s.bubble_color.clone() } else { ColorValue::normalize(&s.window_color) };
     s.window_opacity = within(s.window_opacity, 0., 0.95, 0.35);
     s.frosted_folder_opacity = within(s.frosted_folder_opacity, 0., 1., 0.55);
     s.liquid_strength = within(s.liquid_strength, 0., 1., 0.6);
@@ -222,13 +233,16 @@ pub fn validate(state: &mut BubbleState) -> Res<()> {
     s.app_opacity = within(s.app_opacity, 0.2, 0.95, 0.65);
     s.opacity = within(s.opacity, 0., 0.95, 0.35);
     s.glass = within(s.glass, 0., 1., 0.55);
-    s.tile_size = within(s.tile_size, 76., 160., 116.);
-    s.miniature_size = within(s.miniature_size, 48., 144., 76.);
+    s.tile_size = within(s.tile_size, TILES.0, TILES.1, 116.);
+    s.miniature_size = within(s.miniature_size, SIZES.0, SIZES.1, 76.);
+    if let Some(f) = &mut s.folder_style {
+        *f = Style { glass: within(f.glass, 0., 1., s.glass), liquid: f.liquid, strength: within(f.strength, 0., 1., s.liquid_strength), roundness: within(f.roundness, 0., 50., s.corner_roundness) };
+    }
     s.columns = s.columns.clamp(2, 8);
     s.extra_pages = s.extra_pages.clamp(0, 49);
     s.bubble_corner_radius = radius(s.corner_roundness, s.miniature_size, s.miniature_size);
     let folder = s.columns as f64 * s.tile_size + 48.;
-    s.window_corner_radius = radius(s.corner_roundness, folder, folder);
+    s.window_corner_radius = radius(s.style(Part::Folder).roundness, folder, folder);
     s.animation_milliseconds = s.animation_milliseconds.clamp(60, 450);
     Ok(())
 }

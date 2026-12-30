@@ -43,9 +43,11 @@ Miniatur, geöffneter Ordner und Verwaltung sind getrennte Fenster. Die Miniatur
 - Wer Dateien auf den Desktop legt, sorgt dafür, dass andere Symbole ihren Platz behalten (`App::park_shortcuts`). Vor und nach dem Einspielen alle Symbolplätze vergleichen.
 - Kein dauernd laufender Timer, keine Hooks, keine Eingriffe in den Explorer, nichts dauerhaft im Vordergrund.
 - Der offene Ordner schließt beim Klick daneben über `WM_ACTIVATE`. Verweigert Windows ihm den Vordergrund, kommt diese Meldung nie. Nur dann und nur solange er offen ist, lässt er sich Mausknöpfe über Raw Input melden (`src/win/mouse.rs`).
+- Oben in der Verwaltung zeichnet `src/ui/stage.rs` Bubble, Ordner und Fenster mit denselben Funktionen wie am Desktop. Das Hintergrundbild dafür holt `src/win/wallpaper.rs`, wenn das Fenster aufgeht, den Bildschirm wechselt oder sich am Desktop etwas ändert.
+- Bubble und Ordner können verschieden aussehen. Werte deshalb über `style(Part)`, `color_of(Part, …)` und `opacity_of(Part)` lesen und über `restyle`, `set_color`, `set_transparency` und `set_size` ändern; dort steht auch, was verbunden gilt. Dateien ohne diese Felder bleiben getrennt und sehen aus wie vorher.
 - Seitenaufteilung, Grenze und die Regel für Wischen gegen Herausziehen stehen in `src/core/pages.rs`. Die Grenze gilt nur für neue Einträge und wird geprüft, bevor eine Verknüpfung kopiert oder entfernt wird. Gezeigt wird immer alles.
 - Namen für Bildschirmleser erhalten, hohen Kontrast und reduzierte Bewegung beachten.
-- `tests/seiten.rs` und `tests/spiegelung.rs` öffnen echte Fenster auf einem eigenen, unsichtbaren Windows-Desktop und stören niemanden. Mit `DB_BILDER=<Ordner>` speichert `seiten.rs` Bilder des Ordners.
+- `tests/seiten.rs`, `tests/spiegelung.rs` und `tests/verwaltung.rs` öffnen echte Fenster unsichtbar und stören niemanden; `verwaltung.rs` lässt dort die Verwaltungsteile des Selbsttests laufen. Mit `DB_BILDER=<Ordner>` speichern `seiten.rs` und `verwaltung.rs` Bilder.
 - Automatische Tests starten keine Programme des Nutzers und ändern weder Autostart noch echte Verknüpfungen.
 - Installeränderungen mit `tools/Test-Installer.ps1` in einer frisch gebauten Fixture prüfen.
 - Nur verbreitete Pakete verwenden, `Cargo.lock` mit einchecken.

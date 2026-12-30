@@ -11,8 +11,9 @@ Die Rust-Version, Punkt für Punkt verglichen mit dem Original: Version 26.12.05
 | △ | gebaut, verhält sich etwas anders als das Original |
 | ✗ | fehlt |
 
-**Belege:** S = Selbsttest der laufenden App (263 Prüfungen, `--smoke-test`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
+**Belege:** S = Selbsttest der laufenden App (`--smoke-test`), V = seine Verwaltungsteile auf einem unsichtbaren Desktop (`tests/verwaltung.rs`), T = automatischer Test (`cargo test`), B = Bildvergleich mit dem Original, P = eigener Prüflauf.
 Der Selbsttest bedient das Programm mit simulierten Klicks und Tasten in eigenen Fenstern und mit einem Ersatz-Desktop. Eine echte Maus und der echte Desktop kommen darin nicht vor. Wo „P mit echter Maus“ steht, lief eine Testinstanz mit eigenem Datenordner auf dem echten Desktop und wurde mit echten Mausbewegungen, Klicks und Tasten bedient (30.12.2026).
+**Das neue Einstellungsfenster mit der Kette ist bisher nur mit T und V geprüft.** Der volle Selbsttest ist darauf umgestellt, lief damit aber noch nicht; das betrifft auch die Prüfungen über die Windows-Schnittstelle für Bildschirmleser. Mit echter Maus ist das Fenster ebenfalls noch ungeprüft.
 Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prüfungen bestanden. Im letzten Bau bestand er 251 von 251; die 12 Prüfungen zu Sortieren und Fokuswechsel ließ er aus, weil Windows dem Ordner den Eingabefokus nicht gab. Halten, Tauschen und Esc prüft `tests/seiten.rs` zusätzlich. Der Lauf mit echter Maus war vorher, noch ohne das feste 3×3-Raster.
 
 ## 1. Bubbles auf dem Desktop
@@ -100,17 +101,18 @@ Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prü
 
 | Funktion | Stand | Beleg / Anmerkung |
 |---|---|---|
-| Gruppenliste, Neu, Umbenennen, Entfernen, Reiter Miniatur / Ordner | ✔ | S, B |
+| Bubble-Leiste, Neu, Umbenennen, Entfernen, Reiter | ✔ | V; anderer Aufbau als im Original △ |
+| Bubble, Ordner und Fenster live auf dem eigenen Hintergrundbild | ✔ | V; P: echtes Hintergrundbild über Windows geholt. Diashow, einfarbiger Hintergrund und Bild über mehrere Bildschirme ○; im Original nicht vorhanden △ |
+| Bubble und Ordner verbinden und trennen | ✔ | T, V; im Original nicht vorhanden △ |
 | Strg+N legt eine Bubble an | ✔ | S |
-| Tabulatortaste, Umschalt+Tab, Enter, Leertaste, Tasten in Auswahllisten | ✔ | S; P: Reihenfolge neben dem Original geprüft. „Tracking starten“ wird übersprungen, solange die Messleiste zu ist △ |
-| Vorschau 1:3 und 1:1, Fenster wächst weich mit und gleitet zurück | ✔ | S, B |
-| Alle Regler, Kästchen und Knöpfe der Einstellungen | ✔ | S, B |
-| Deutsch und Englisch, sofort umschaltbar | ✔ | S, B |
-| Messleiste für CPU, RAM und Zeit | ✔ | S, B |
+| Tabulatortaste, Umschalt+Tab, Enter, Leertaste, Pfeiltasten in Auswahlen | ✔ | V; Reihenfolge von oben nach unten △ |
+| Regler, Schalter und Farbwahl | ✔ | V; Knöpfe unter „Start & Desktop“ und „Daten“ nur auf Vorhandensein |
+| Deutsch und Englisch, sofort umschaltbar | ✔ | V |
+| Messleiste für CPU, RAM und Zeit | ✔ | V |
 | Sicherung exportieren und importieren (`.bubbles`, ältere `.json`), Grenzen, Schutz vor manipulierten Archiven | ✔ | T, S; Windows-Auswahlfenster ○ |
 | Verknüpfungen zurücklegen, neu verbinden, Diagnosebericht | ✔ | S |
 | Programmordner und Datenordner öffnen | ○ | |
-| Dropdown-Listen (Farbmodus, Glas) | △ | liegen im Fenster statt in einem eigenen kleinen Fenster; sehen gleich aus |
+| Auswahl von Farbmodus und Glas | △ | alle Werte nebeneinander statt in einer Liste zum Aufklappen |
 
 ## 7. Infobereich
 
@@ -140,7 +142,7 @@ Vollständig lief er zuletzt mit einem früheren Bau von 26.12.30, alle 263 Prü
 
 | Funktion | Stand | Beleg / Anmerkung |
 |---|---|---|
-| Verwaltung: Namen, Hinweise, Werte, Reihenfolge | ✔ | P: Element für Element mit dem Original verglichen; S |
+| Verwaltung: Namen, Hinweise, Werte, Reihenfolge | ○ | alle Elemente haben Namen; mit dem neuen Fenster noch nicht über die Windows-Schnittstelle geprüft |
 | Farbauswahl, Eingabefenster, Menüs, Infobereich-Menü, Miniatur, offener Ordner | ✔ | S über die Windows-Schnittstelle; Namen aus dem Quelltext des Originals |
 | Bedienen: drücken, einstellen, auswählen, aufklappen, Text setzen | ✔ | S |
 | Meldung, wenn die Auswahl wandert | ✔ | P: gleiche Meldungen wie im Original |

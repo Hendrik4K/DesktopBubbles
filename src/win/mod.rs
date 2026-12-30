@@ -9,4 +9,5 @@ pub mod net;
 pub mod run;
 pub mod shell;
 pub mod sys;
+pub mod wallpaper;
 pub mod access;

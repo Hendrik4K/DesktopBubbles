@@ -5,8 +5,8 @@ use super::motion;
 use crate::app::app;
 use crate::core::geometry;
 use crate::core::spring::ease;
-use crate::core::{BubbleGroup, BubbleSettings, Guid, PixelRect};
-use crate::win::access::{Deed, Id, Part, Source};
+use crate::core::{BubbleGroup, BubbleSettings, Guid, Part, PixelRect};
+use crate::win::access::{Deed, Id, Part as Spot, Source};
 use crate::win::backdrop::{self, Cover};
 use crate::win::drag::{self, DropZone};
 use crate::win::gfx::{Align, Canvas, Font, Icon, Paint, Pixels, Rect, Rgba, Surface, Text, WHITE};
@@ -474,7 +474,7 @@ impl Bubble {
             if !state.settings.liquid_glass {
                 return;
             }
-            look::liquid(&state.settings, state.group(self.group), state.settings.bubble_corner_radius * self.scale.get(), self.scale.get())
+            look::liquid(&state.settings, Part::Bubble, state.group(self.group), state.settings.bubble_corner_radius * self.scale.get(), self.scale.get())
         };
         let b = glass::prepare(&sample.pixels, options.scale, sample.x as f64, sample.y as f64);
         let (x, y) = (bounds.x.round_ties_even() - b.x, bounds.y.round_ties_even() - b.y);
@@ -536,7 +536,7 @@ impl Source for Bubble {
     fn kind(&self) -> UIA_CONTROLTYPE_ID {
         UIA_WindowControlTypeId
     }
-    fn parts(&self) -> Vec<Part> {
+    fn parts(&self) -> Vec<Spot> {
         vec![]
     }
     fn focused(&self) -> Option<Id> {

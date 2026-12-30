@@ -1,5 +1,5 @@
 //! Offener Ordner: Symbole starten, blättern, sortieren, herausziehen, ablegen.
-use super::bubble::{Bubble, SHADE, draw_lens, fit, track_leave};
+use super::bubble::{Bubble, SHADE, draw_glass, draw_lens, fit, track_leave};
 use super::look::{self, Tween, look, now};
 use super::menu::{self, Item, item, tip};
 use super::motion::{self, Frame, Motion, miniature_share};
@@ -7,11 +7,11 @@ use crate::app::app;
 use crate::core::loc::t;
 use crate::core::pages::{self, Pull};
 use crate::core::spring::ease;
-use crate::core::{AppEntry, Guid, Spring, geometry};
+use crate::core::{AppEntry, Guid, Part as Glass, Spring, geometry};
 use crate::win::access::{self, Deed, Id, Role, Source};
 use crate::win::backdrop;
 use crate::win::drag::{self, DropZone};
-use crate::win::gfx::{BLACK, Canvas, Icon, Paint, Pixels, Rect, Surface, WHITE};
+use crate::win::gfx::{BLACK, Canvas, Icon, Pixels, Rect, Surface, WHITE};
 use crate::win::run::{self, Window};
 use crate::win::{glass, mouse, shell, sys};
 use std::cell::{Cell, RefCell};
@@ -152,7 +152,7 @@ impl Flyout {
             slide: Cell::new(Slide::Still),
             pace: Cell::default(),
             wheel: Cell::default(),
-            liquid: s.liquid_glass,
+            liquid: s.style(Glass::Folder).liquid,
             frosted: s.frosted(),
             frost: RefCell::default(),
             lens: RefCell::default(),
@@ -307,7 +307,7 @@ impl Flyout {
     }
     fn radius(&self) -> f64 {
         let l = self.layout.get();
-        geometry::radius(app().state.borrow().settings.corner_roundness, l.width, l.height)
+        geometry::radius(app().state.borrow().settings.style(Glass::Folder).roundness, l.width, l.height)
     }
     /// Eine Aufnahme für den Ordner und, wenn er sich bewegt, für den ganzen Weg ab der Miniatur
     fn sample(&self) {
@@ -324,7 +324,7 @@ impl Flyout {
         let options = {
             let a = app();
             let state = a.state.borrow();
-            look::liquid(&state.settings, state.group(self.group), self.radius() * k, k)
+            look::liquid(&state.settings, Glass::Folder, state.group(self.group), self.radius() * k, k)
         };
         *self.lens.borrow_mut() = Some(glass::render(&b, bounds.x - b.x, bounds.y - b.y, bounds.width as usize, bounds.height as usize, &options, 1.));
         *self.background.borrow_mut() = Some(b);
@@ -423,15 +423,20 @@ impl Flyout {
         let lens = self.live_lens(f, &s, g.as_ref());
         surface.draw(k, true, |c| {
             let (r, radius) = (dip(f.glass), f.radius / k);
-            if let Some(lens) = &lens {
+            if let Some(lens) = lens.as_ref().filter(|_| s.liquid_glass) {
                 let opacity = s.opacity + (s.folder_opacity() - s.opacity) * f.p;
                 draw_lens(c, r, radius, lens, opacity, 1.);
             } else {
                 let mini = miniature_share(f.p);
                 let blob = ((1. - mini) * 1.6).clamp(0., 1.);
                 let all = Rect::new(0., 0., area.width / k, area.height / k);
-                c.layer(all, None, blob, None, || self.draw_ground(c, r, radius));
-                c.layer(all, None, mini, None, || c.border(r, radius, 1., &look::bubble_glass(&s, g.as_ref()), &look::bubble_rim(&s)));
+                c.layer(all, None, blob, None, || match &lens {
+                    Some(lens) => draw_lens(c, r, radius, lens, s.folder_opacity(), 1.),
+                    None => self.draw_ground(c, r, radius),
+                });
+                // Trägt die Bubble ein anderes Glas als ihr Ordner, geht eines ins andere über.
+                let own = self.anchor.lens().filter(|_| s.liquid_glass);
+                c.layer(all, None, mini, None, || draw_glass(c, r, radius, &look::bubble_glass(&s, g.as_ref()), &look::bubble_rim(&s), own.as_ref().map(|l| (l, s.opacity))));
             }
             for (track, (r, opacity)) in m.tracks.iter().zip(&f.icons) {
                 c.icon(&track.icon, dip(*r), *opacity);
@@ -452,7 +457,12 @@ impl Flyout {
         if r.width < 2. || r.height < 2. {
             return None;
         }
-        let options = look::liquid(s, g, f.radius, self.scale.get());
+        let mut options = look::liquid(s, Glass::Folder, g, f.radius, self.scale.get());
+        if s.liquid_glass {
+            let from = look::liquid(s, Glass::Bubble, g, f.radius, self.scale.get());
+            options.strength = from.strength + (options.strength - from.strength) * f.p;
+            options.tint = from.tint.mix(options.tint, f.p);
+        }
         let resolution = if r.width * r.height > 60_000. && f.p > 0.03 && f.p < 0.97 { 0.5 } else { 1. };
         Some(glass::render(b, r.x - b.x, r.y - b.y, r.width.round_ties_even() as usize, r.height.round_ties_even() as usize, &options, resolution))
     }
@@ -625,7 +635,7 @@ impl Flyout {
         let (r, k) = (self.bounds(), self.scale.get());
         let a = app();
         let state = a.state.borrow();
-        let o = look::liquid(&state.settings, state.group(self.group), self.radius() * k, k);
+        let o = look::liquid(&state.settings, Glass::Folder, state.group(self.group), self.radius() * k, k);
         *self.lens.borrow_mut() = Some(glass::render(b, r.x - b.x, r.y - b.y, r.width as usize, r.height as usize, &o, 1.));
     }
     pub fn tile_rect(&self, i: usize) -> Rect {
@@ -804,7 +814,7 @@ impl Flyout {
         if let Some(lens) = self.lens.borrow().as_ref() {
             return draw_lens(c, r, radius, lens, s.folder_opacity(), 1.);
         }
-        let rim = if !look().contrast && s.folder_opacity() <= 0. { Paint::NONE } else { look::rim() };
+        let rim = look::part_rim(s, Glass::Folder);
         if let Some(frost) = self.frost.borrow().as_ref() {
             c.image_round(frost, r.inset(0.5), radius, 1.);
         }

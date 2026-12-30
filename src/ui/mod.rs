@@ -10,6 +10,7 @@ pub mod meter;
 pub mod motion;
 pub mod picker;
 pub mod settings;
+pub mod stage;
 pub mod tray;
 
 use crate::win::gfx::{Icon, Pixels};

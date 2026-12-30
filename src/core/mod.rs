@@ -15,5 +15,5 @@ pub mod theme;
 pub use color::ColorValue;
 pub use fault::{Fault, Kind, Res};
 pub use geometry::PixelRect;
-pub use model::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Guid};
+pub use model::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Guid, Part, Style};
 pub use spring::Spring;

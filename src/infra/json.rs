@@ -1,5 +1,5 @@
 //! JSON zeichengenau wie System.Text.Json des Originals (eingerückt, gleiche Maskierung, gleiche Zahlen).
-use crate::core::model::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Guid};
+use crate::core::model::{AppEntry, BubbleGroup, BubbleSettings, BubbleState, Guid, Part};
 use crate::core::{Fault, Kind, Res};
 use serde_json::{Map, Value};
 
@@ -176,6 +176,13 @@ fn settings(w: &mut Writer, s: &BubbleSettings) {
     w.flag("DesktopIntegration", s.desktop_integration);
     w.flag("MoveDesktopShortcuts", s.move_desktop_shortcuts);
     w.int("ExtraPages", s.extra_pages as i64);
+    w.flag("LinkFolder", s.link_folder);
+    if let Some(f) = &s.folder_style {
+        w.double("FolderGlass", f.glass);
+        w.flag("FolderLiquidGlass", f.liquid);
+        w.double("FolderLiquidStrength", f.strength);
+        w.double("FolderCornerRoundness", f.roundness);
+    }
 }
 fn group(w: &mut Writer, g: &BubbleGroup) {
     w.text("Id", &g.id.to_string());
@@ -343,6 +350,16 @@ fn read_settings(r: &Reader) -> Res<BubbleSettings> {
     r.flag("DesktopIntegration", &mut s.desktop_integration)?;
     r.flag("MoveDesktopShortcuts", &mut s.move_desktop_shortcuts)?;
     r.int("ExtraPages", &mut s.extra_pages)?;
+    // Dateien aus der Zeit vor der Verbindung bleiben, wie sie sind: getrennt, der Ordner folgt der Bubble.
+    r.flag("LinkFolder", &mut s.link_folder)?;
+    if r.get("FolderCornerRoundness").is_some() {
+        let mut f = s.style(Part::Bubble);
+        r.double("FolderGlass", &mut f.glass)?;
+        r.flag("FolderLiquidGlass", &mut f.liquid)?;
+        r.double("FolderLiquidStrength", &mut f.strength)?;
+        r.double("FolderCornerRoundness", &mut f.roundness)?;
+        s.folder_style = Some(f);
+    }
     Ok(s)
 }
 fn read_group(r: &Reader) -> Res<Option<BubbleGroup>> {

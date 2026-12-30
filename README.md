@@ -64,7 +64,7 @@ The app speaks German and English: switch with the language toggle in the settin
 
 - **Works like on your phone**<br>Click the bubble, pick the app, done. Group shortcuts, programs, folders, web links and Store apps by gaming, work, creative or whatever you like. The programs themselves stay where they are.
 - **Styles: Liquid Glass, Matte, Clear or Frosted**<br>Liquid Glass bends the real background at the edges like a lens, with adjustable strength. Frosted blurs it softly. The icons always stay sharp.
-- **Customizable folders**<br>Hold until everything wiggles, then swap icons. Folders spring open out of the preview. A color per bubble or one for all (color wheel, HEX, eyedropper), size and transparency up to 100 percent, preview 1:3 or 1:1, name on or off, light, dark or like Windows.
+- **Customizable folders**<br>Hold until everything wiggles, then swap icons. Folders spring open out of the preview. A color per bubble or one for all (color wheel, HEX, eyedropper), size and transparency up to 100 percent, name on or off, light, dark or like Windows. The settings show everything live on your own wallpaper, and a chain links bubble and folder when both should look alike.
 - **Pages**<br>When the icons don't fit on one page, the folder gets more, with dots like on your phone. Turn pages by swiping, with the mouse wheel or the arrow keys. You set how many pages a bubble may fill.
 - **Automation**<br>Leave the folder and after a set number of seconds it shuts behind you like a door. If a program update puts its shortcut back on the desktop, it moves back into its bubble by itself.
 - **Drag & drop**<br>Into a bubble, out onto the desktop, over into another bubble.
@@ -78,7 +78,7 @@ The app speaks German and English: switch with the language toggle in the settin
 <details>
 <summary><b>📷 More pictures</b></summary>
 
-<!-- Room for more GIFs: 1:3 ↔ 1:1, color picker with eyedropper, language toggle, measurement bar -->
+<!-- Room for more GIFs: linking and separating with the chain, color picker with eyedropper, language toggle, measurement bar -->
 <p align="center"><img src="docs/screenshots/desktopbubbles-liquid-glass-desktop.webp" width="820" alt="DesktopBubbles with Liquid Glass on a Windows 11 desktop: glass app folders with game launchers and Adobe apps, next to the settings window"></p>
 
 </details>
@@ -96,13 +96,14 @@ The app speaks German and English: switch with the language toggle in the settin
 | Into another bubble | Drag straight onto the other bubble without holding first |
 | Back to the desktop | Drag the icon out, or right-click → Back to desktop |
 | Dragging out with several pages | Start upward or downward, then go in any direction; or drag sideways well past the folder |
-| More room | Settings → Extra pages in the folder (default 3, so 36 icons with three columns) |
+| More room | Settings → Folder → Extra pages (default 3, so 36 icons with three columns) |
 | Remove from the group only | Right-click the icon → Remove from group (works with a broken target too) |
-| Find a bubble | Right-click the group row → Find on desktop |
-| Settings | Gear at the bottom right; click it again or use the back arrow to return |
+| Find a bubble | In the settings, right-click the bubble in the strip at the bottom → Find on desktop |
+| Change the look | In the settings, click bubble, folder or window in the preview; its controls are below |
+| Set bubble and folder together | Click the chain between them; another click separates them |
 | Keyboard | Tab / Shift+Tab and up / down select, left / right turn the page (with one page: select), Enter / Space starts; Ctrl+N creates a bubble |
 
-Personal desktop shortcuts are first copied and verified, then the app removes the original from the desktop. To only copy, turn off **Settings → Remove desktop originals after adopting them**. Programs, files and folders are never moved. When returning an item, the new shortcut appears on the desktop first, only then does the entry disappear. Details: [Shortcuts and returning them](docs/SHORTCUTS.md) (German).
+Personal desktop shortcuts are first copied and verified, then the app removes the original from the desktop. To only copy, turn off **Settings → Startup & desktop → Remove desktop originals after adopting them**. Programs, files and folders are never moved. When returning an item, the new shortcut appears on the desktop first, only then does the entry disappear. Details: [Shortcuts and returning them](docs/SHORTCUTS.md) (German).
 
 </details>
 
@@ -111,11 +112,11 @@ Personal desktop shortcuts are first copied and verified, then the app removes t
 
 **Requirements:** Windows 11 x64. The app needs nothing else.
 
-**Your data** lives in `%LOCALAPPDATA%\Programs\DesktopBubbles\data` for the installed version. **Settings → Open data folder** always shows the folder actually in use. Under **Settings → Data & tools** you can export and import backups (`.bubbles`), put all shortcuts back on the desktop and save a local diagnostics report.
+**Your data** lives in `%LOCALAPPDATA%\Programs\DesktopBubbles\data` for the installed version. **Settings → Data → Open data folder** always shows the folder actually in use. There you can also export and import backups (`.bubbles`) and save a local diagnostics report. Putting all shortcuts back on the desktop is under **Settings → Startup & desktop**.
 
 **Updates:** Just run the new installer. It closes a running DesktopBubbles cleanly and starts it again afterwards (version 26.12.05 and older still need **Tray → Quit** first). Your bubbles are kept; the installer backs them up first. When you switch from version 26.12.05.3 or older, its program files go to the recycle bin because the app no longer needs them. There is no automatic update install, but the tray menu can check for new versions.
 
-**Uninstalling:** First run **Settings → Put shortcuts back on the desktop**, otherwise adopted shortcuts only live in the data folder. Uninstalling then asks **Delete settings too?** With No (preselected) your data stays and a later installation picks up where you left off; with Yes it goes to the recycle bin.
+**Uninstalling:** First run **Settings → Startup & desktop → Put shortcuts back on the desktop**, otherwise adopted shortcuts only live in the data folder. Uninstalling then asks **Delete settings too?** With No (preselected) your data stays and a later installation picks up where you left off; with Yes it goes to the recycle bin.
 
 <details>
 <summary>🆘 <b>Switching over:</b> portable version, custom data folders and autostart</summary>

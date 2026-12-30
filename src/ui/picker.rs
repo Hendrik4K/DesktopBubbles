@@ -93,9 +93,9 @@ impl Owner for Picker {
         u.scrolled(LIST, view.inset(1.), 0., |top| me.list(u, view, top));
         self.bar(u, view);
         let me = self.clone();
-        u.button(("nein", 0), Rect::new(x - 8. - a, bottom, a, 36.), &no, None, Skin::Plain, true, "", move || me.over.set(true));
+        u.button(("nein", 0), Rect::new(x - 8. - a, bottom, a, 36.), &no, Skin::Plain, true, "", move || me.over.set(true));
         let me = self.clone();
-        u.button(("ja", 0), Rect::new(x, bottom, b, 36.), &yes, None, Skin::Plain, true, "", move || me.accept());
+        u.button(("ja", 0), Rect::new(x, bottom, b, 36.), &yes, Skin::Plain, true, "", move || me.accept());
     }
     fn key(self: Rc<Self>, vk: VIRTUAL_KEY) -> bool {
         if vk == VK_ESCAPE {
